@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environments
+venv/
+.venv/
+env/
+.env/
+
+# Environment variables (contains secrets)
+.env
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Project runtime data
+uploads/
+outputs/
+models/
+
+# HuggingFace model cache (large, re-downloadable)
+# Uncomment if you want to exclude a local models/ folder:
+# models/
+
+# Test input files (developer scratch files)
+*.mpeg
+input.ogg
+parthinp.ogg
+
+# Logs
+*.log

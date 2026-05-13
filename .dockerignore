@@ -1,0 +1,42 @@
+# Virtual environment
+.venv/
+venv/
+env/
+__pycache__/
+*.pyc
+
+
+
+# HuggingFace cache
+.cache/
+huggingface/
+hub/
+
+
+
+# Git
+.git/
+.gitignore
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Docker files
+Dockerfile*
+docker-compose.yml
+
+# Logs and temp
+*.log
+tmp/
+temp/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+dist/
+build/
+*.egg-info/

@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  neurovox:
+    build: .
+    image: nightwolf0506/neurovox:with-models
+    container_name: neurovox
+    ports:
+      - "5000:5000"
+    volumes:
+      # Persist uploaded files and outputs across restarts
+      - ./uploads:/app/uploads
+      - ./outputs:/app/outputs
+      # Persist HuggingFace model cache — avoids re-downloading 4.8GB on every restart
+      - ./models:/app/models
+      # Uncomment to use UnitY on-device model
+      # - ./unity_on_device.ptl:/app/models/unity_on_device.ptl
+    environment:
+      # Paste your Anthropic API key to enable LLM grammar correction
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      # SeamlessM4T model — medium is 4.8GB, use hf-seamless-m4t-small for ~1.3GB
+      - SEAMLESS_MODEL=facebook/hf-seamless-m4t-medium
+      # HuggingFace cache dirs (keep in sync with Dockerfile ENV)
+      - HF_HOME=/app/models/huggingface
+      - TRANSFORMERS_CACHE=/app/models/huggingface
+      - COQUI_TOS_AGREED=1
+    restart: unless-stopped
+    shm_size: '2gb'
+    deploy:
+      resources:
+        limits:
+          memory: 10G

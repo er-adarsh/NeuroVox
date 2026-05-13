@@ -1,0 +1,1451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NeuroVox — Hindi to English Dubbing</title>
+
+<!-- SVG Favicon -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2300d4ff'/%3E%3Cstop offset='1' stop-color='%237c3aed'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='34' font-family='sans-serif'%3E%F0%9F%A7%A0%3C/text%3E%3C/svg%3E"/>
+
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg: #080b14;
+  --surface: #0e1420;
+  --surface2: #131926;
+  --border: #1e2a3a;
+  --accent: #00d4ff;
+  --accent2: #7c3aed;
+  --green: #10b981;
+  --red: #ef4444;
+  --text: #e2e8f0;
+  --muted: #64748b;
+  --glow: 0 0 40px rgba(0,212,255,0.15);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Syne', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+body::before {
+  content:'';
+  position:fixed; inset:0;
+  background-image:
+    linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+  background-size: 60px 60px;
+  pointer-events:none; z-index:0;
+}
+.orb { position:fixed; border-radius:50%; filter:blur(80px); pointer-events:none; z-index:0; animation: float 8s ease-in-out infinite; }
+.orb1 { width:400px; height:400px; background:rgba(124,58,237,0.12); top:-100px; right:-100px; }
+.orb2 { width:300px; height:300px; background:rgba(0,212,255,0.08); bottom:100px; left:-50px; animation-delay:-4s; }
+.orb3 { width:200px; height:200px; background:rgba(245,158,11,0.06); top:40%; left:40%; animation-delay:-2s; }
+@keyframes float { 0%,100%{transform:translateY(0) scale(1)} 50%{transform:translateY(-30px) scale(1.05)} }
+
+.container { position:relative; z-index:1; max-width:900px; margin:0 auto; padding:40px 24px 80px; }
+
+.header { text-align:center; margin-bottom:48px; animation: fadeDown 0.8s ease both; }
+.logo { display:inline-flex; align-items:center; gap:12px; margin-bottom:20px; }
+.logo-icon {
+  width:48px; height:48px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-radius:14px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:22px;
+  box-shadow: 0 0 30px rgba(0,212,255,0.3);
+}
+h1 {
+  font-size:clamp(2rem,5vw,3.2rem); font-weight:800; letter-spacing:-0.03em;
+  background: linear-gradient(135deg, #fff 0%, var(--accent) 50%, var(--accent2) 100%);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+}
+.tagline { color:var(--muted); font-family:'DM Mono',monospace; font-size:0.85rem; letter-spacing:0.08em; text-transform:uppercase; margin-top:8px; }
+
+/* ── TABS ─────────────────────────────────────────────────────────── */
+.tabs {
+  display:flex; gap:0; margin-bottom:28px;
+  background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:5px;
+  animation: fadeUp 0.8s 0.1s ease both;
+}
+.tab-btn {
+  flex:1; padding:12px 16px; border:none; border-radius:12px;
+  background:transparent; color:var(--muted); font-family:'Syne',sans-serif;
+  font-size:0.9rem; font-weight:600; cursor:pointer;
+  transition: all 0.25s ease; display:flex; align-items:center; justify-content:center; gap:8px;
+}
+.tab-btn:hover:not(.active) { color:var(--text); background:rgba(255,255,255,0.04); }
+.tab-btn.active {
+  background: linear-gradient(135deg, rgba(0,212,255,0.15), rgba(124,58,237,0.15));
+  color:#fff; border:1px solid rgba(0,212,255,0.2);
+  box-shadow: 0 0 20px rgba(0,212,255,0.08);
+}
+.tab-panel { display:none; }
+.tab-panel.active { display:block; animation: fadeUp 0.4s ease both; }
+
+/* Upload zone */
+.upload-zone {
+  border:2px dashed var(--border); border-radius:20px; padding:56px 32px;
+  text-align:center; cursor:pointer; transition: all 0.3s ease;
+  background: var(--surface); position:relative; overflow:hidden;
+}
+.upload-zone::before {
+  content:''; position:absolute; inset:0;
+  background: radial-gradient(circle at center, rgba(0,212,255,0.04) 0%, transparent 70%);
+  opacity:0; transition: opacity 0.3s;
+}
+.upload-zone:hover { border-color: var(--accent); box-shadow: var(--glow); }
+.upload-zone:hover::before { opacity:1; }
+.upload-zone.dragover { border-color: var(--accent); background: rgba(0,212,255,0.05); }
+.upload-zone.has-file { border-color: var(--green); border-style:solid; }
+.upload-icon { font-size:48px; margin-bottom:16px; display:block; animation: pulse-icon 3s ease-in-out infinite; }
+@keyframes pulse-icon { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
+.upload-title { font-size:1.2rem; font-weight:700; margin-bottom:8px; color:#fff; }
+.upload-sub { color:var(--muted); font-size:0.85rem; font-family:'DM Mono',monospace; }
+.upload-sub span { color:var(--accent); }
+#fileInput, #videoFileInput { display:none; }
+
+.file-selected {
+  display:none; align-items:center; gap:12px;
+  background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.3);
+  border-radius:12px; padding:14px 20px; margin-top:20px;
+}
+.file-selected.visible { display:flex; }
+.file-icon { font-size:24px; }
+.file-info { flex:1; text-align:left; }
+.file-name { font-weight:600; font-size:0.95rem; color:var(--green); }
+.file-size { font-size:0.78rem; color:var(--muted); font-family:'DM Mono',monospace; }
+.file-remove { background:none; border:none; color:var(--muted); cursor:pointer; font-size:18px; transition:color 0.2s; }
+.file-remove:hover { color:var(--red); }
+
+/* Section label */
+.section-label {
+  font-size:0.72rem; color:var(--muted); font-family:'DM Mono',monospace;
+  text-transform:uppercase; letter-spacing:0.1em;
+  margin:28px 0 12px;
+}
+
+/* Options grid */
+.options-grid {
+  display:grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap:14px;
+}
+.option-card {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:14px; padding:16px 18px; transition: border-color 0.2s;
+}
+.option-card:hover { border-color: rgba(0,212,255,0.2); }
+.option-label {
+  font-size:0.72rem; color:var(--muted); font-family:'DM Mono',monospace;
+  text-transform:uppercase; letter-spacing:0.06em;
+  margin-bottom:10px;
+  display:flex; align-items:center; gap:6px;
+}
+.option-label .hint { font-size:0.68rem; color:var(--accent); text-transform:none; letter-spacing:0; font-style:italic; }
+
+/* Slider */
+.slider-wrap { display:flex; align-items:center; gap:10px; }
+input[type=range] {
+  flex:1; -webkit-appearance:none; height:4px;
+  background: var(--border); border-radius:2px; outline:none; cursor:pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance:none; width:16px; height:16px;
+  background: var(--accent); border-radius:50%;
+  box-shadow: 0 0 8px rgba(0,212,255,0.5); cursor:pointer; transition: transform 0.15s;
+}
+input[type=range]::-webkit-slider-thumb:hover { transform:scale(1.2); }
+.slider-val { font-family:'DM Mono',monospace; font-size:0.82rem; color:var(--accent); min-width:42px; text-align:right; }
+
+/* Select */
+select.styled {
+  width:100%; background:var(--surface2); border:1px solid var(--border);
+  color:var(--text); padding:8px 12px; border-radius:8px;
+  font-family:'Syne',sans-serif; font-size:0.88rem; cursor:pointer; outline:none; transition:border-color 0.2s;
+}
+select.styled:focus { border-color:var(--accent); }
+
+/* Process button */
+.btn-process {
+  width:100%; margin-top:24px; padding:18px; border:none; border-radius:16px;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+  color:#fff; font-family:'Syne',sans-serif; font-size:1.05rem; font-weight:700;
+  letter-spacing:0.02em; cursor:pointer; transition: all 0.3s ease;
+  position:relative; overflow:hidden;
+}
+.btn-process::before {
+  content:''; position:absolute; inset:0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.15) 0%, transparent 60%);
+  opacity:0; transition:opacity 0.3s;
+}
+.btn-process:hover:not(:disabled) { transform:translateY(-2px); box-shadow:0 12px 40px rgba(0,212,255,0.3); }
+.btn-process:hover::before { opacity:1; }
+.btn-process:disabled { opacity:0.4; cursor:not-allowed; transform:none; }
+
+/* ── RECORD TAB ─────────────────────────────────────────────────────── */
+.record-zone {
+  background:var(--surface); border:2px dashed var(--border);
+  border-radius:20px; padding:48px 32px; text-align:center;
+  transition: all 0.3s;
+}
+.record-zone.recording { border-color:var(--red); background:rgba(239,68,68,0.04); }
+.record-zone.has-recording { border-color:var(--green); border-style:solid; }
+
+.record-btn-wrap { display:flex; justify-content:center; margin-bottom:24px; }
+.record-btn {
+  width:88px; height:88px; border-radius:50%; border:none; cursor:pointer;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  display:flex; align-items:center; justify-content:center; font-size:36px;
+  box-shadow: 0 0 30px rgba(0,212,255,0.35); transition: all 0.3s ease;
+  position:relative;
+}
+.record-btn:hover { transform:scale(1.07); box-shadow:0 0 50px rgba(0,212,255,0.5); }
+.record-btn.recording {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  box-shadow: 0 0 30px rgba(239,68,68,0.5);
+  animation: record-pulse 1.2s ease-in-out infinite;
+}
+@keyframes record-pulse {
+  0%,100%{ box-shadow: 0 0 30px rgba(239,68,68,0.5); transform:scale(1); }
+  50%{ box-shadow: 0 0 60px rgba(239,68,68,0.8); transform:scale(1.05); }
+}
+.record-rings {
+  position:absolute; inset:-12px; border-radius:50%;
+  border:2px solid rgba(239,68,68,0.4); opacity:0;
+  animation: none;
+}
+.record-btn.recording .record-rings { opacity:1; animation:ring-expand 1.2s ease-out infinite; }
+@keyframes ring-expand {
+  0%{ transform:scale(1); opacity:0.8; }
+  100%{ transform:scale(1.5); opacity:0; }
+}
+
+.record-timer {
+  font-family:'DM Mono',monospace; font-size:2rem; font-weight:700;
+  color:var(--red); margin-bottom:12px; display:none; letter-spacing:0.06em;
+}
+.record-timer.visible { display:block; }
+.record-status {
+  color:var(--muted); font-size:0.88rem; font-family:'DM Mono',monospace;
+  text-transform:uppercase; letter-spacing:0.08em;
+}
+.record-status .dot {
+  display:inline-block; width:8px; height:8px; border-radius:50%;
+  background:var(--red); margin-right:6px; vertical-align:middle;
+  animation:blink 0.8s ease infinite;
+}
+
+.record-preview {
+  display:none; margin-top:20px;
+  background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.25);
+  border-radius:12px; padding:16px 20px;
+}
+.record-preview.visible { display:block; }
+.record-preview-label {
+  font-size:0.72rem; color:var(--green); font-family:'DM Mono',monospace;
+  text-transform:uppercase; letter-spacing:0.1em; margin-bottom:10px;
+}
+#recordedAudioPreview { width:100%; accent-color:var(--accent); }
+
+.record-actions { display:flex; gap:10px; margin-top:14px; }
+.btn-secondary {
+  flex:1; padding:11px; border:1px solid var(--border); border-radius:10px;
+  background:transparent; color:var(--muted); font-family:'Syne',sans-serif;
+  font-size:0.88rem; font-weight:600; cursor:pointer; transition:all 0.25s;
+}
+.btn-secondary:hover { border-color:var(--accent); color:var(--accent); }
+
+.visualizer-wrap { margin:18px auto; max-width:340px; }
+canvas#visualizer { width:100%; height:54px; border-radius:10px; background:rgba(0,212,255,0.04); display:none; }
+canvas#visualizer.visible { display:block; }
+
+/* ── VIDEO TAB ─────────────────────────────────────────────────────── */
+.video-input-toggle {
+  display:flex; gap:8px; margin-bottom:20px;
+}
+.vtoggle {
+  flex:1; padding:10px; border:1px solid var(--border); border-radius:10px;
+  background:transparent; color:var(--muted); font-family:'Syne',sans-serif;
+  font-size:0.88rem; font-weight:600; cursor:pointer; transition:all 0.25s;
+}
+.vtoggle.active { border-color:var(--accent); color:var(--accent); background:rgba(0,212,255,0.07); }
+
+.video-url-wrap {
+  display:none; gap:10px; align-items:center; margin-bottom:16px;
+}
+.video-url-wrap.visible { display:flex; }
+.video-url-input {
+  flex:1; background:var(--surface2); border:1px solid var(--border);
+  color:var(--text); padding:12px 16px; border-radius:10px;
+  font-family:'DM Mono',monospace; font-size:0.88rem; outline:none;
+  transition:border-color 0.2s;
+}
+.video-url-input:focus { border-color:var(--accent); }
+.video-url-input::placeholder { color:var(--muted); }
+
+/* YouTube preview card */
+.yt-preview {
+  display:none; align-items:center; gap:16px;
+  background:rgba(255,0,0,0.06); border:1px solid rgba(255,60,60,0.25);
+  border-radius:14px; padding:16px 20px; margin-top:14px;
+  animation:fadeUp 0.4s ease both;
+}
+.yt-preview.visible { display:flex; }
+.yt-thumb {
+  width:120px; height:68px; object-fit:cover; border-radius:8px;
+  flex-shrink:0; background:var(--surface2);
+}
+.yt-meta { flex:1; overflow:hidden; }
+.yt-badge {
+  display:inline-block;
+  background:rgba(255,40,40,0.18); border:1px solid rgba(255,40,40,0.35);
+  color:#ff6b6b; font-size:0.68rem; font-family:'DM Mono',monospace;
+  text-transform:uppercase; letter-spacing:0.08em;
+  padding:3px 10px; border-radius:6px; margin-bottom:6px;
+}
+.yt-title {
+  font-size:0.92rem; font-weight:700; color:#fff;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.yt-dur { font-size:0.78rem; color:var(--muted); font-family:'DM Mono',monospace; margin-top:3px; }
+
+/* Video player */
+.dubbed-video-player {
+  display:none; margin-top:24px; animation:fadeUp 0.5s ease both;
+}
+.dubbed-video-player.visible { display:block; }
+.dvp-header {
+  display:flex; align-items:center; gap:12px; margin-bottom:16px;
+}
+.dvp-badge {
+  background:rgba(0,212,255,0.12); border:1px solid rgba(0,212,255,0.3);
+  border-radius:8px; padding:5px 12px; font-size:0.72rem; font-family:'DM Mono',monospace;
+  color:var(--accent); text-transform:uppercase; letter-spacing:0.08em;
+}
+.dvp-title { font-weight:700; font-size:1.05rem; color:#fff; }
+.dvp-wrap {
+  position:relative; background:#000; border-radius:16px; overflow:hidden;
+  box-shadow: 0 0 40px rgba(0,212,255,0.1);
+  border:1px solid rgba(0,212,255,0.15);
+}
+#dubbedVideo {
+  width:100%; max-height:480px; display:block;
+  background:#000;
+}
+.dvp-controls {
+  display:flex; align-items:center; gap:10px; padding:12px 16px;
+  background:rgba(14,20,32,0.95); flex-wrap:wrap;
+}
+.dvp-controls audio { display:none; }
+.dvp-play {
+  width:40px; height:40px; border:none; border-radius:50%;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  color:#fff; font-size:16px; cursor:pointer; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center;
+  transition:all 0.2s;
+}
+.dvp-play:hover { transform:scale(1.1); }
+.dvp-timeline { flex:1; min-width:120px; }
+.dvp-timeline input[type=range] {
+  width: 100%;
+  background: linear-gradient(to right, var(--accent) 0%, var(--border) 0%);
+}
+.dvp-time {
+  font-family:'DM Mono',monospace; font-size:0.75rem; color:var(--muted); white-space:nowrap;
+}
+.dvp-volume-wrap { display:flex; align-items:center; gap:8px; }
+.dvp-volume-wrap input[type=range] { width:80px; }
+.dvp-fullscreen {
+  background:none; border:none; color:var(--muted); cursor:pointer;
+  font-size:18px; padding:4px; transition:color 0.2s;
+}
+.dvp-fullscreen:hover { color:var(--accent); }
+
+/* Pipeline */
+.pipeline { margin-top:40px; display:none; animation: fadeUp 0.5s ease both; }
+.pipeline.visible { display:block; }
+.pipeline-title { font-size:0.78rem; color:var(--muted); font-family:'DM Mono',monospace; text-transform:uppercase; letter-spacing:0.1em; margin-bottom:20px; }
+.steps-grid { display:flex; flex-direction:column; gap:10px; }
+
+.step {
+  display:flex; align-items:center; gap:16px;
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:14px; padding:16px 20px;
+  transition: all 0.4s ease; position:relative; overflow:hidden;
+}
+.step::before {
+  content:''; position:absolute; left:0; top:0; bottom:0;
+  width:3px; background:var(--border); transition: background 0.4s;
+}
+.step.running { border-color:rgba(0,212,255,0.3); background:rgba(0,212,255,0.04); }
+.step.running::before { background: var(--accent); }
+.step.done { border-color:rgba(16,185,129,0.3); }
+.step.done::before { background: var(--green); }
+.step.error { border-color:rgba(239,68,68,0.3); }
+.step.error::before { background: var(--red); }
+.step.running::after {
+  content:''; position:absolute; inset:0;
+  background: linear-gradient(90deg, transparent 0%, rgba(0,212,255,0.06) 50%, transparent 100%);
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+@keyframes shimmer { 0%{transform:translateX(-100%)} 100%{transform:translateX(100%)} }
+.step-num {
+  width:36px; height:36px; border-radius:10px; background:var(--surface2);
+  display:flex; align-items:center; justify-content:center;
+  font-family:'DM Mono',monospace; font-size:0.8rem; color:var(--muted);
+  flex-shrink:0; transition: all 0.4s; border:1px solid var(--border); position:relative; z-index:1;
+}
+.step.running .step-num { background:rgba(0,212,255,0.15); border-color:var(--accent); color:var(--accent); }
+.step.done .step-num { background:rgba(16,185,129,0.15); border-color:var(--green); color:var(--green); }
+.step-body { flex:1; position:relative; z-index:1; }
+.step-name { font-weight:700; font-size:0.95rem; }
+.step-detail { font-size:0.8rem; color:var(--muted); font-family:'DM Mono',monospace; margin-top:3px; }
+.spinner {
+  width:20px; height:20px; border:2px solid rgba(0,212,255,0.2);
+  border-top-color:var(--accent); border-radius:50%;
+  animation:spin 0.7s linear infinite; display:none; position:relative; z-index:1;
+}
+.step-icon-static { position:relative; z-index:1; font-size:20px; }
+.step.running .spinner { display:block; }
+.step.running .step-icon-static { display:none; }
+@keyframes spin { to{transform:rotate(360deg)} }
+
+/* Translation */
+.translation-box {
+  margin-top:24px; background:var(--surface); border:1px solid var(--border);
+  border-radius:16px; padding:24px; display:none; animation: fadeUp 0.5s ease both;
+}
+.translation-box.visible { display:block; }
+.translation-label {
+  font-size:0.72rem; color:var(--accent); font-family:'DM Mono',monospace;
+  text-transform:uppercase; letter-spacing:0.1em; margin-bottom:12px;
+  display:flex; align-items:center; gap:8px;
+}
+.translation-label::before {
+  content:''; display:inline-block; width:6px; height:6px;
+  background:var(--accent); border-radius:50%; animation:blink 1.5s ease infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+.translation-text { font-size:1.05rem; line-height:1.7; color:#fff; font-weight:400; }
+
+/* Output */
+.output-card {
+  margin-top:24px;
+  background: linear-gradient(135deg, rgba(16,185,129,0.08) 0%, rgba(0,212,255,0.05) 100%);
+  border:1px solid rgba(16,185,129,0.3); border-radius:20px; padding:28px;
+  display:none; animation: fadeUp 0.6s ease both;
+}
+.output-card.visible { display:block; }
+.output-header { display:flex; align-items:center; gap:14px; margin-bottom:20px; }
+.output-badge {
+  background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3);
+  border-radius:8px; padding:6px 12px; font-size:0.75rem; font-family:'DM Mono',monospace;
+  color:var(--green); text-transform:uppercase; letter-spacing:0.08em;
+}
+.output-title { font-size:1.1rem; font-weight:700; color:#fff; }
+.output-sub { font-size:0.82rem; color:var(--muted); margin-top:2px; font-family:'DM Mono',monospace; }
+.audio-player { background:var(--surface2); border-radius:12px; padding:16px; margin-bottom:16px; }
+audio { width:100%; accent-color: var(--accent); }
+.btn-download {
+  width:100%; padding:15px; border:none; border-radius:12px;
+  background: linear-gradient(135deg, var(--green) 0%, #059669 100%);
+  color:#fff; font-family:'Syne',sans-serif; font-size:1rem; font-weight:700;
+  cursor:pointer; transition: all 0.3s;
+  display:flex; align-items:center; justify-content:center; gap:10px;
+}
+.btn-download:hover { transform:translateY(-2px); box-shadow:0 12px 30px rgba(16,185,129,0.3); }
+.btn-reset {
+  width:100%; margin-top:10px; padding:12px; border:1px solid var(--border);
+  border-radius:12px; background:transparent; color:var(--muted);
+  font-family:'Syne',sans-serif; font-size:0.9rem; cursor:pointer; transition:all 0.3s;
+}
+.btn-reset:hover { border-color:var(--accent); color:var(--accent); }
+
+.error-box {
+  margin-top:20px; background:rgba(239,68,68,0.08); border:1px solid rgba(239,68,68,0.3);
+  border-radius:12px; padding:16px 20px; display:none;
+  font-family:'DM Mono',monospace; font-size:0.85rem; color:#fca5a5;
+}
+.error-box.visible { display:block; }
+
+@keyframes fadeDown { from{opacity:0;transform:translateY(-20px)} to{opacity:1;transform:translateY(0)} }
+@keyframes fadeUp   { from{opacity:0;transform:translateY(20px)}  to{opacity:1;transform:translateY(0)} }
+@media(max-width:600px) { .options-grid{grid-template-columns:1fr} h1{font-size:2rem} .tab-btn{font-size:0.78rem;} }
+</style>
+</head>
+<body>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+
+<div class="container">
+
+  <div class="header">
+    <div class="logo"><div class="logo-icon">🧠</div></div>
+    <h1>NeuroVox</h1>
+    <p class="tagline">Hindi → English · Voice Preserved · Duration Matched</p>
+  </div>
+
+  <!-- ── TABS ───────────────────────────────────────────────────────── -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('upload', this)">🎵 &nbsp;Upload Audio</button>
+    <button class="tab-btn"        onclick="switchTab('record', this)">🎙️ &nbsp;Record</button>
+    <button class="tab-btn"        onclick="switchTab('video',  this)">🎬 &nbsp;Video Dub</button>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════════
+       TAB 1 · UPLOAD AUDIO
+  ══════════════════════════════════════════════════════════════════ -->
+  <div class="tab-panel active" id="tab-upload">
+
+    <div class="upload-zone" id="uploadZone">
+      <input type="file" id="fileInput" accept="audio/*,.ogg,.mp3,.wav,.m4a"/>
+      <span class="upload-icon">🎙️</span>
+      <div class="upload-title">Drop your Hindi audio here</div>
+      <div class="upload-sub">or <span>click to browse</span> · MP3, OGG, WAV, M4A supported</div>
+    </div>
+
+    <div class="file-selected" id="fileSelected">
+      <span class="file-icon">🎵</span>
+      <div class="file-info">
+        <div class="file-name" id="fileName">file.ogg</div>
+        <div class="file-size" id="fileSize">0 KB</div>
+      </div>
+      <button class="file-remove" id="fileRemove" title="Remove">✕</button>
+    </div>
+
+    <!-- Voice Quality Controls -->
+    <div class="section-label">// Voice Quality</div>
+    <div class="options-grid">
+      <div class="option-card">
+        <div class="option-label">Temperature <span class="hint">lower = calmer</span></div>
+        <div class="slider-wrap">
+          <input type="range" id="temperature" min="0.05" max="1.0" step="0.05" value="0.1"
+                 oninput="updateSlider(this,'tempVal',false,2)"/>
+          <span class="slider-val" id="tempVal">0.10</span>
+        </div>
+      </div>
+      <div class="option-card">
+        <div class="option-label">Pitch Shift <span class="hint">semitones · neg = deeper</span></div>
+        <div class="slider-wrap">
+          <input type="range" id="pitchShift" min="-6" max="6" step="0.5" value="-1.0"
+                 oninput="updateSlider(this,'pitchVal',true,1)"/>
+          <span class="slider-val" id="pitchVal">-1.0</span>
+        </div>
+      </div>
+      <div class="option-card">
+        <div class="option-label">Repetition Penalty <span class="hint">higher = cleaner</span></div>
+        <div class="slider-wrap">
+          <input type="range" id="repPenalty" min="1" max="10" step="0.5" value="5"
+                 oninput="updateSlider(this,'repVal',false,1)"/>
+          <span class="slider-val" id="repVal">5.0</span>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-process" id="btnProcess" disabled>🚀 &nbsp; Process Audio</button>
+    <div class="error-box" id="errorBox"></div>
+
+    <div class="pipeline" id="pipeline">
+      <div class="pipeline-title">// Processing Pipeline</div>
+      <div class="steps-grid" id="stepsGrid">
+        <!-- steps injected by JS -->
+      </div>
+    </div>
+
+    <div class="translation-box" id="translationBox">
+      <div class="translation-label">Extracted Translation</div>
+      <div class="translation-text" id="translationText"></div>
+    </div>
+
+    <div class="output-card" id="outputCard">
+      <div class="output-header">
+        <div>
+          <div class="output-badge">✓ Complete</div>
+          <div class="output-title">Your dubbed audio is ready</div>
+          <div class="output-sub" id="outputMeta">English · Voice preserved · Duration matched</div>
+        </div>
+      </div>
+      <div class="audio-player">
+        <audio id="audioPlayer" controls></audio>
+      </div>
+      <button class="btn-download" id="btnDownload">⬇️ &nbsp; Save Audio File</button>
+      <button class="btn-reset" id="btnReset">Process another file</button>
+    </div>
+
+  </div><!-- /tab-upload -->
+
+
+  <!-- ══════════════════════════════════════════════════════════════════
+       TAB 2 · RECORD
+  ══════════════════════════════════════════════════════════════════ -->
+  <div class="tab-panel" id="tab-record">
+
+    <div class="record-zone" id="recordZone">
+      <div class="record-btn-wrap">
+        <button class="record-btn" id="recordBtn" title="Start Recording">
+          <div class="record-rings"></div>
+          <span id="recordBtnIcon">🎙️</span>
+        </button>
+      </div>
+
+      <div class="record-timer" id="recordTimer">00:00</div>
+
+      <div class="visualizer-wrap">
+        <canvas id="visualizer"></canvas>
+      </div>
+
+      <div class="record-status" id="recordStatus">
+        Tap to start recording
+      </div>
+
+      <div class="record-preview" id="recordPreview">
+        <div class="record-preview-label">🎵 Preview Recording</div>
+        <audio id="recordedAudioPreview" controls></audio>
+        <div class="record-actions">
+          <button class="btn-secondary" id="btnDiscardRecord">🗑 Discard</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Voice Quality Controls (shared set for record tab) -->
+    <div class="section-label">// Voice Quality</div>
+    <div class="options-grid">
+      <div class="option-card">
+        <div class="option-label">Temperature <span class="hint">lower = calmer</span></div>
+        <div class="slider-wrap">
+          <input type="range" id="r_temperature" min="0.05" max="1.0" step="0.05" value="0.1"
+                 oninput="updateSlider(this,'r_tempVal',false,2)"/>
+          <span class="slider-val" id="r_tempVal">0.10</span>
+        </div>
+      </div>
+      <div class="option-card">
+        <div class="option-label">Pitch Shift <span class="hint">semitones</span></div>
+        <div class="slider-wrap">
+          <input type="range" id="r_pitchShift" min="-6" max="6" step="0.5" value="-1.0"
+                 oninput="updateSlider(this,'r_pitchVal',true,1)"/>
+          <span class="slider-val" id="r_pitchVal">-1.0</span>
+        </div>
+      </div>
+      <div class="option-card">
+        <div class="option-label">Repetition Penalty <span class="hint">higher = cleaner</span></div>
+        <div class="slider-wrap">
+          <input type="range" id="r_repPenalty" min="1" max="10" step="0.5" value="5"
+                 oninput="updateSlider(this,'r_repVal',false,1)"/>
+          <span class="slider-val" id="r_repVal">5.0</span>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-process" id="btnRecordProcess" disabled>🚀 &nbsp; Process Recording</button>
+    <div class="error-box" id="recordErrorBox"></div>
+
+    <div class="pipeline" id="recordPipeline">
+      <div class="pipeline-title">// Processing Pipeline</div>
+      <div class="steps-grid" id="recordStepsGrid"></div>
+    </div>
+
+    <div class="translation-box" id="recordTranslationBox">
+      <div class="translation-label">Extracted Translation</div>
+      <div class="translation-text" id="recordTranslationText"></div>
+    </div>
+
+    <div class="output-card" id="recordOutputCard">
+      <div class="output-header">
+        <div>
+          <div class="output-badge">✓ Complete</div>
+          <div class="output-title">Your dubbed audio is ready</div>
+          <div class="output-sub" id="recordOutputMeta">English · Voice preserved</div>
+        </div>
+      </div>
+      <div class="audio-player">
+        <audio id="recordAudioPlayer" controls></audio>
+      </div>
+      <button class="btn-download" id="btnRecordDownload">⬇️ &nbsp; Save Audio File</button>
+      <button class="btn-reset" id="btnRecordReset">Record another</button>
+    </div>
+
+  </div><!-- /tab-record -->
+
+
+  <!-- ══════════════════════════════════════════════════════════════════
+       TAB 3 · VIDEO DUB
+  ══════════════════════════════════════════════════════════════════ -->
+  <div class="tab-panel" id="tab-video">
+
+    <div class="video-input-toggle">
+      <button class="vtoggle active" id="vtoggleFile" onclick="switchVideoMode('file')">📁 &nbsp;Upload Video</button>
+      <button class="vtoggle"        id="vtoggleUrl"  onclick="switchVideoMode('url')">🔗 &nbsp;Video URL</button>
+    </div>
+
+    <!-- File upload mode -->
+    <div id="videoFileMode">
+      <div class="upload-zone" id="videoUploadZone">
+        <input type="file" id="videoFileInput" accept="video/*,.mp4,.mkv,.webm,.mov,.avi"/>
+        <span class="upload-icon">🎬</span>
+        <div class="upload-title">Drop your Hindi video here</div>
+        <div class="upload-sub">or <span>click to browse</span> · MP4, MKV, WebM, MOV supported</div>
+      </div>
+      <div class="file-selected" id="videoFileSelected">
+        <span class="file-icon">🎬</span>
+        <div class="file-info">
+          <div class="file-name" id="videoFileName">video.mp4</div>
+          <div class="file-size" id="videoFileSize">0 MB</div>
+        </div>
+        <button class="file-remove" id="videoFileRemove" title="Remove">✕</button>
+      </div>
+    </div>
+
+    <!-- URL mode -->
+    <div class="video-url-wrap" id="videoUrlMode">
+      <input type="url" class="video-url-input" id="videoUrlInput"
+             placeholder="YouTube URL or direct video link (mp4, mkv…)"
+             oninput="onVideoUrlInput(this.value)"/>
+      <button class="btn-secondary" style="flex:0;padding:11px 18px;white-space:nowrap"
+              onclick="confirmVideoUrl()">✓ Use URL</button>
+    </div>
+
+    <!-- YouTube preview card (shown when YT link detected) -->
+    <div class="yt-preview" id="ytPreview">
+      <img class="yt-thumb" id="ytThumb" src="" alt=""/>
+      <div class="yt-meta">
+        <div class="yt-badge">▶ YouTube</div>
+        <div class="yt-title" id="ytTitle">Loading video info…</div>
+        <div class="yt-dur"  id="ytDur"></div>
+      </div>
+    </div>
+
+    <!-- Voice Quality Controls for video tab -->
+    <div class="section-label">// Voice Quality</div>
+    <div class="options-grid">
+      <div class="option-card">
+        <div class="option-label">Temperature <span class="hint">lower = calmer</span></div>
+        <div class="slider-wrap">
+          <input type="range" id="v_temperature" min="0.05" max="1.0" step="0.05" value="0.1"
+                 oninput="updateSlider(this,'v_tempVal',false,2)"/>
+          <span class="slider-val" id="v_tempVal">0.10</span>
+        </div>
+      </div>
+      <div class="option-card">
+        <div class="option-label">Pitch Shift <span class="hint">semitones</span></div>
+        <div class="slider-wrap">
+          <input type="range" id="v_pitchShift" min="-6" max="6" step="0.5" value="-1.0"
+                 oninput="updateSlider(this,'v_pitchVal',true,1)"/>
+          <span class="slider-val" id="v_pitchVal">-1.0</span>
+        </div>
+      </div>
+      <div class="option-card">
+        <div class="option-label">Repetition Penalty <span class="hint">higher = cleaner</span></div>
+        <div class="slider-wrap">
+          <input type="range" id="v_repPenalty" min="1" max="10" step="0.5" value="5"
+                 oninput="updateSlider(this,'v_repVal',false,1)"/>
+          <span class="slider-val" id="v_repVal">5.0</span>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-process" id="btnVideoProcess" disabled>🎬 &nbsp; Dub Video</button>
+    <div class="error-box" id="videoErrorBox"></div>
+
+    <div class="pipeline" id="videoPipeline">
+      <div class="pipeline-title">// Processing Pipeline</div>
+      <div class="steps-grid" id="videoStepsGrid"></div>
+    </div>
+
+    <div class="translation-box" id="videoTranslationBox">
+      <div class="translation-label">Extracted Translation</div>
+      <div class="translation-text" id="videoTranslationText"></div>
+    </div>
+
+    <!-- ── Dubbed Video Player ───────────────────────────────────────── -->
+    <div class="dubbed-video-player" id="dubbedVideoPlayer">
+      <div class="dvp-header">
+        <div class="dvp-badge">✓ Dubbed</div>
+        <div class="dvp-title">Watch with English dubbing</div>
+      </div>
+
+      <div class="dvp-wrap">
+        <video id="dubbedVideo" preload="auto"></video>
+      </div>
+
+      <div class="dvp-controls">
+        <button class="dvp-play" id="dvpPlayBtn" title="Play/Pause">▶</button>
+
+        <div class="dvp-timeline slider-wrap" style="flex:1;min-width:120px">
+          <input type="range" id="dvpSeek" min="0" max="100" step="0.1" value="0"
+                 oninput="dvpSeek(this.value)" style="width:100%"/>
+        </div>
+
+        <div class="dvp-time"><span id="dvpCurrent">0:00</span> / <span id="dvpTotal">0:00</span></div>
+
+        <div class="dvp-volume-wrap">
+          🔊
+          <input type="range" id="dvpVolume" min="0" max="1" step="0.05" value="1"
+                 oninput="dvpSetVolume(this.value)"/>
+        </div>
+
+        <button class="dvp-fullscreen" onclick="dvpFullscreen()" title="Fullscreen">⛶</button>
+
+        <!-- Hidden dubbed audio track -->
+        <audio id="dubbedAudio" preload="auto" style="display:none"></audio>
+      </div>
+
+      <div style="margin-top:10px;display:flex;gap:10px;">
+        <button class="btn-download" id="btnVideoDownload" style="flex:1">⬇️ &nbsp; Save Dubbed Audio</button>
+        <button class="btn-reset" id="btnVideoReset" style="flex:1;margin-top:0">Dub another video</button>
+      </div>
+    </div>
+
+  </div><!-- /tab-video -->
+
+</div><!-- /container -->
+
+<script>
+/* ────────────────────────────────────────────────────────────────────
+   UTILS
+──────────────────────────────────────────────────────────────────── */
+function updateSlider(input, valId, signed, decimals) {
+  const val = parseFloat(input.value);
+  const display = signed ? (val >= 0 ? '+' : '') + val.toFixed(decimals) : val.toFixed(decimals);
+  document.getElementById(valId).textContent = display;
+  const min = parseFloat(input.min), max = parseFloat(input.max);
+  const pct = ((val - min) / (max - min)) * 100;
+  input.style.background = `linear-gradient(to right, var(--accent) ${pct}%, var(--border) ${pct}%)`;
+}
+
+function formatSize(b) {
+  return b < 1048576 ? (b/1024).toFixed(1)+' KB' : (b/1048576).toFixed(1)+' MB';
+}
+function formatTime(s) {
+  const m = Math.floor(s/60), sec = Math.floor(s%60);
+  return m+':'+(sec<10?'0':'')+sec;
+}
+
+// Initialise all sliders
+document.addEventListener('DOMContentLoaded', () => {
+  [
+    ['temperature','tempVal',false,2], ['pitchShift','pitchVal',true,1], ['repPenalty','repVal',false,1],
+    ['r_temperature','r_tempVal',false,2], ['r_pitchShift','r_pitchVal',true,1], ['r_repPenalty','r_repVal',false,1],
+    ['v_temperature','v_tempVal',false,2], ['v_pitchShift','v_pitchVal',true,1], ['v_repPenalty','v_repVal',false,1],
+  ].forEach(([id,vid,signed,dec]) => updateSlider(document.getElementById(id), vid, signed, dec));
+
+  buildSteps('stepsGrid');
+  buildSteps('recordStepsGrid');
+  buildSteps('videoStepsGrid');
+});
+
+/* ── Steps HTML factory ─────────────────────────────────────────── */
+const STEP_DEFS = [
+  ['01','Audio Conversion','Waiting — FFmpeg normalisation','📁'],
+  ['02','Chunked Translation','Waiting — SeamlessM4T','🔤'],
+  ['03','Speaker Reference Extraction','Waiting — median-energy + noisereduce','🎤'],
+  ['04','Voice Synthesis + Duration Alignment','Waiting — XTTS v2 zero-shot cloning','🗣️'],
+  ['05','Pitch Shift & Finalisation','Waiting — FFmpeg pitch processing','🎵'],
+];
+function buildSteps(gridId) {
+  const grid = document.getElementById(gridId);
+  grid.innerHTML = STEP_DEFS.map(([num,name,detail,icon], i) => `
+    <div class="step" id="${gridId}-step-${i+1}">
+      <div class="step-num">${num}</div>
+      <div class="step-body">
+        <div class="step-name">${name}</div>
+        <div class="step-detail" id="${gridId}-detail-${i+1}">${detail}</div>
+      </div>
+      <div class="spinner"></div>
+      <div class="step-icon-static">${icon}</div>
+    </div>`).join('');
+}
+function setStep(gridId, num, state, detail) {
+  const el = document.getElementById(`${gridId}-step-${num}`);
+  const d  = document.getElementById(`${gridId}-detail-${num}`);
+  if (el) el.className = `step ${state}`;
+  if (d && detail) d.textContent = detail;
+}
+function resetSteps(gridId) {
+  for (let i=1;i<=5;i++) setStep(gridId,i,'',null);
+}
+
+/* ── Tab switcher ───────────────────────────────────────────────── */
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-'+name).classList.add('active');
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   TAB 1 · UPLOAD AUDIO
+══════════════════════════════════════════════════════════════════ */
+const uploadZone  = document.getElementById('uploadZone');
+const fileInput   = document.getElementById('fileInput');
+const fileSelected= document.getElementById('fileSelected');
+const fileName    = document.getElementById('fileName');
+const fileSize    = document.getElementById('fileSize');
+const fileRemove  = document.getElementById('fileRemove');
+const btnProcess  = document.getElementById('btnProcess');
+
+let selectedFile = null;
+let currentJobId = null;
+
+uploadZone.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => setFile(e.target.files[0]));
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault(); uploadZone.classList.remove('dragover');
+  if (e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]);
+});
+function setFile(file) {
+  if (!file) return;
+  selectedFile = file;
+  fileName.textContent = file.name;
+  fileSize.textContent = formatSize(file.size);
+  fileSelected.classList.add('visible');
+  uploadZone.classList.add('has-file');
+  btnProcess.disabled = false;
+}
+fileRemove.addEventListener('click', e => {
+  e.stopPropagation(); selectedFile = null; fileInput.value = '';
+  fileSelected.classList.remove('visible'); uploadZone.classList.remove('has-file');
+  btnProcess.disabled = true;
+});
+
+btnProcess.addEventListener('click', async () => {
+  if (!selectedFile) return;
+  startPipelineUI('stepsGrid','pipeline','errorBox','translationBox','translationText','outputCard');
+  btnProcess.disabled = true; btnProcess.textContent = '⏳  Processing...';
+  const params = getParams('temperature','pitchShift','repPenalty');
+  try {
+    const jobId = await uploadAndStart(selectedFile, params);
+    currentJobId = jobId;
+    listenToStream(jobId, params, 'stepsGrid', 'translationText','translationBox','errorBox',
+      (jid, p) => {
+        showOutputAudio(jid, p, 'audioPlayer','outputMeta','outputCard','btnDownload');
+        btnProcess.disabled = false; btnProcess.textContent = '🚀   Process Audio';
+      },
+      () => { btnProcess.disabled = false; btnProcess.textContent = '🚀   Process Audio'; }
+    );
+  } catch(e) {
+    showErr('errorBox', e.message);
+    btnProcess.disabled = false; btnProcess.textContent = '🚀   Process Audio';
+  }
+});
+
+document.getElementById('btnReset').addEventListener('click', () => {
+  selectedFile = null; fileInput.value = '';
+  fileSelected.classList.remove('visible'); uploadZone.classList.remove('has-file');
+  btnProcess.disabled = true; btnProcess.textContent = '🚀   Process Audio';
+  document.getElementById('pipeline').classList.remove('visible');
+  document.getElementById('translationBox').classList.remove('visible');
+  document.getElementById('outputCard').classList.remove('visible');
+  document.getElementById('errorBox').classList.remove('visible');
+  resetSteps('stepsGrid'); currentJobId = null;
+});
+
+/* ══════════════════════════════════════════════════════════════════
+   TAB 2 · RECORD
+══════════════════════════════════════════════════════════════════ */
+let mediaRecorder = null;
+let recordChunks  = [];
+let recordedBlob  = null;
+let recordInterval= null;
+let recordSecs    = 0;
+let analyser      = null, animFrame = null, audioCtxRec = null;
+
+const recordBtn   = document.getElementById('recordBtn');
+const recordTimer = document.getElementById('recordTimer');
+const recordStatus= document.getElementById('recordStatus');
+const recordZone  = document.getElementById('recordZone');
+const recordPreview = document.getElementById('recordPreview');
+const recordAudioPrev = document.getElementById('recordedAudioPreview');
+const canvas      = document.getElementById('visualizer');
+const canvasCtx   = canvas.getContext('2d');
+const btnRecordProcess = document.getElementById('btnRecordProcess');
+
+recordBtn.addEventListener('click', async () => {
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    stopRecording();
+  } else {
+    startRecording();
+  }
+});
+
+async function startRecording() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    audioCtxRec = new (window.AudioContext || window.webkitAudioContext)();
+    const source = audioCtxRec.createMediaStreamSource(stream);
+    analyser = audioCtxRec.createAnalyser();
+    analyser.fftSize = 256;
+    source.connect(analyser);
+    drawVisualizer();
+
+    recordChunks = []; recordedBlob = null; recordSecs = 0;
+    mediaRecorder = new MediaRecorder(stream);
+    mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordChunks.push(e.data); };
+    mediaRecorder.onstop = finaliseRecording;
+    mediaRecorder.start();
+
+    recordBtn.classList.add('recording');
+    document.getElementById('recordBtnIcon').textContent = '⏹️';
+    recordTimer.classList.add('visible');
+    canvas.classList.add('visible');
+    recordZone.classList.add('recording');
+    recordStatus.innerHTML = '<span class="dot"></span> Recording…';
+    recordPreview.classList.remove('visible');
+    btnRecordProcess.disabled = true;
+
+    recordInterval = setInterval(() => {
+      recordSecs++;
+      const m = String(Math.floor(recordSecs/60)).padStart(2,'0');
+      const s = String(recordSecs%60).padStart(2,'0');
+      recordTimer.textContent = `${m}:${s}`;
+    }, 1000);
+  } catch(e) {
+    alert('Microphone access denied or not available.');
+  }
+}
+
+function stopRecording() {
+  if (mediaRecorder) { mediaRecorder.stop(); mediaRecorder.stream.getTracks().forEach(t=>t.stop()); }
+  clearInterval(recordInterval);
+  cancelAnimationFrame(animFrame);
+  recordBtn.classList.remove('recording');
+  document.getElementById('recordBtnIcon').textContent = '🎙️';
+  recordTimer.classList.remove('visible');
+  canvas.classList.remove('visible');
+  recordZone.classList.remove('recording');
+  recordStatus.textContent = 'Recording saved — ready to process';
+  if (audioCtxRec) { audioCtxRec.close(); audioCtxRec = null; }
+}
+
+function finaliseRecording() {
+  recordedBlob = new Blob(recordChunks, { type: 'audio/webm' });
+  const url = URL.createObjectURL(recordedBlob);
+  recordAudioPrev.src = url;
+  recordPreview.classList.add('visible');
+  recordZone.classList.add('has-recording');
+  btnRecordProcess.disabled = false;
+}
+
+function drawVisualizer() {
+  const bufLen = analyser.frequencyBinCount;
+  const dataArr = new Uint8Array(bufLen);
+  function draw() {
+    animFrame = requestAnimationFrame(draw);
+    analyser.getByteFrequencyData(dataArr);
+    canvasCtx.clearRect(0, 0, canvas.width, canvas.height);
+    const barW = (canvas.width / bufLen) * 2.5;
+    let x = 0;
+    for (let i=0; i<bufLen; i++) {
+      const barH = (dataArr[i] / 255) * canvas.height;
+      const hue = 190 + i * 0.5;
+      canvasCtx.fillStyle = `hsla(${hue},100%,60%,0.8)`;
+      canvasCtx.fillRect(x, canvas.height - barH, barW, barH);
+      x += barW + 1;
+    }
+  }
+  draw();
+}
+
+document.getElementById('btnDiscardRecord').addEventListener('click', () => {
+  recordedBlob = null; recordAudioPrev.src = '';
+  recordPreview.classList.remove('visible');
+  recordZone.classList.remove('has-recording');
+  btnRecordProcess.disabled = true;
+  recordStatus.textContent = 'Tap to start recording';
+  recordTimer.textContent = '00:00';
+});
+
+btnRecordProcess.addEventListener('click', async () => {
+  if (!recordedBlob) return;
+  startPipelineUI('recordStepsGrid','recordPipeline','recordErrorBox','recordTranslationBox','recordTranslationText','recordOutputCard');
+  btnRecordProcess.disabled = true; btnRecordProcess.textContent = '⏳  Processing...';
+  const params = getParams('r_temperature','r_pitchShift','r_repPenalty');
+  const file = new File([recordedBlob], 'recording.webm', { type: 'audio/webm' });
+  try {
+    const jobId = await uploadAndStart(file, params);
+    listenToStream(jobId, params, 'recordStepsGrid', 'recordTranslationText','recordTranslationBox','recordErrorBox',
+      (jid, p) => {
+        showOutputAudio(jid, p, 'recordAudioPlayer','recordOutputMeta','recordOutputCard','btnRecordDownload');
+        btnRecordProcess.disabled = false; btnRecordProcess.textContent = '🚀   Process Recording';
+      },
+      () => { btnRecordProcess.disabled = false; btnRecordProcess.textContent = '🚀   Process Recording'; }
+    );
+  } catch(e) {
+    showErr('recordErrorBox', e.message);
+    btnRecordProcess.disabled = false; btnRecordProcess.textContent = '🚀   Process Recording';
+  }
+});
+
+document.getElementById('btnRecordReset').addEventListener('click', () => {
+  recordedBlob = null; recordAudioPrev.src = '';
+  recordPreview.classList.remove('visible');
+  recordZone.classList.remove('has-recording');
+  btnRecordProcess.disabled = true; btnRecordProcess.textContent = '🚀   Process Recording';
+  document.getElementById('recordPipeline').classList.remove('visible');
+  document.getElementById('recordTranslationBox').classList.remove('visible');
+  document.getElementById('recordOutputCard').classList.remove('visible');
+  document.getElementById('recordErrorBox').classList.remove('visible');
+  resetSteps('recordStepsGrid');
+  recordStatus.textContent = 'Tap to start recording';
+  recordTimer.textContent = '00:00';
+});
+
+/* ══════════════════════════════════════════════════════════════════
+   TAB 3 · VIDEO  (YouTube + file upload)
+══════════════════════════════════════════════════════════════════ */
+let selectedVideoFile = null;
+let videoUrlSource    = null;   // confirmed URL
+let isYouTubeMode     = false;  // true when videoUrlSource is a YT link
+const videoUploadZone   = document.getElementById('videoUploadZone');
+const videoFileInput    = document.getElementById('videoFileInput');
+const videoFileSelected = document.getElementById('videoFileSelected');
+const btnVideoProcess   = document.getElementById('btnVideoProcess');
+const dubbedVideo       = document.getElementById('dubbedVideo');
+const dubbedAudio       = document.getElementById('dubbedAudio');
+
+// ── YouTube helpers ──────────────────────────────────────────────
+function isYouTubeUrl(url) {
+  return /youtube\.com\/watch|youtu\.be\/|youtube\.com\/shorts\/|youtube\.com\/live\/|m\.youtube\.com\/watch/i.test(url);
+}
+function extractYtId(url) {
+  const m = url.match(/[?&]v=([^&]+)/) || url.match(/youtu\.be\/([^?&]+)/) || url.match(/shorts\/([^?&]+)/);
+  return m ? m[1] : null;
+}
+function fmtDur(sec) {
+  if (!sec) return '';
+  const h = Math.floor(sec/3600), m = Math.floor((sec%3600)/60), s = sec%60;
+  return h ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${m}:${String(s).padStart(2,'0')}`;
+}
+
+// Live-update preview thumbnail as user types
+function onVideoUrlInput(val) {
+  const url = val.trim();
+  const preview = document.getElementById('ytPreview');
+  if (isYouTubeUrl(url)) {
+    const id = extractYtId(url);
+    if (id) {
+      document.getElementById('ytThumb').src = `https://img.youtube.com/vi/${id}/mqdefault.jpg`;
+      document.getElementById('ytTitle').textContent = 'YouTube video detected';
+      document.getElementById('ytDur').textContent   = 'Click "Use URL" to confirm';
+      preview.classList.add('visible');
+    }
+  } else {
+    preview.classList.remove('visible');
+  }
+  // Reset confirmed state if user edits
+  videoUrlSource = null; isYouTubeMode = false;
+  checkVideoBtnReady();
+}
+
+function confirmVideoUrl() {
+  const url = document.getElementById('videoUrlInput').value.trim();
+  if (!url) return;
+  videoUrlSource    = url;
+  selectedVideoFile = null;
+  isYouTubeMode     = isYouTubeUrl(url);
+  checkVideoBtnReady();
+  document.getElementById('videoUrlInput').style.borderColor = 'var(--green)';
+  if (!isYouTubeMode) document.getElementById('ytPreview').classList.remove('visible');
+}
+
+// ── File drag / drop ─────────────────────────────────────────────
+function switchVideoMode(mode) {
+  document.getElementById('vtoggleFile').classList.toggle('active', mode==='file');
+  document.getElementById('vtoggleUrl').classList.toggle('active',  mode==='url');
+  document.getElementById('videoFileMode').style.display = mode==='file' ? 'block' : 'none';
+  document.getElementById('videoUrlMode').classList.toggle('visible', mode==='url');
+  if (mode==='file') { videoUrlSource=null; isYouTubeMode=false; document.getElementById('ytPreview').classList.remove('visible'); checkVideoBtnReady(); }
+  if (mode==='url')  { selectedVideoFile=null; videoFileSelected.classList.remove('visible'); checkVideoBtnReady(); }
+}
+
+videoUploadZone.addEventListener('click', () => videoFileInput.click());
+videoFileInput.addEventListener('change', e => setVideoFile(e.target.files[0]));
+videoUploadZone.addEventListener('dragover', e => { e.preventDefault(); videoUploadZone.classList.add('dragover'); });
+videoUploadZone.addEventListener('dragleave', () => videoUploadZone.classList.remove('dragover'));
+videoUploadZone.addEventListener('drop', e => {
+  e.preventDefault(); videoUploadZone.classList.remove('dragover');
+  if (e.dataTransfer.files[0]) setVideoFile(e.dataTransfer.files[0]);
+});
+function setVideoFile(file) {
+  if (!file) return;
+  selectedVideoFile = file; videoUrlSource = null; isYouTubeMode = false;
+  document.getElementById('videoFileName').textContent = file.name;
+  document.getElementById('videoFileSize').textContent = formatSize(file.size);
+  videoFileSelected.classList.add('visible');
+  videoUploadZone.classList.add('has-file');
+  checkVideoBtnReady();
+}
+document.getElementById('videoFileRemove').addEventListener('click', e => {
+  e.stopPropagation(); selectedVideoFile = null; videoFileInput.value='';
+  videoFileSelected.classList.remove('visible'); videoUploadZone.classList.remove('has-file');
+  checkVideoBtnReady();
+});
+function checkVideoBtnReady() {
+  btnVideoProcess.disabled = !selectedVideoFile && !videoUrlSource;
+}
+
+// ── Process button ────────────────────────────────────────────────
+btnVideoProcess.addEventListener('click', async () => {
+  startPipelineUI('videoStepsGrid','videoPipeline','videoErrorBox','videoTranslationBox','videoTranslationText',null);
+  btnVideoProcess.disabled=true; btnVideoProcess.textContent='⏳  Processing...';
+  document.getElementById('dubbedVideoPlayer').classList.remove('visible');
+  const params = getParams('v_temperature','v_pitchShift','v_repPenalty');
+
+  // ── Path A: YouTube URL → /download_yt ──────────────────────
+  if (isYouTubeMode && videoUrlSource) {
+    btnVideoProcess.textContent = '📥  Downloading from YouTube…';
+    try {
+      const res  = await fetch('/download_yt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url:                videoUrlSource,
+          pad_mode:           'equal_ends',
+          temperature:        params.temperature,
+          repetition_penalty: params.repPenalty,
+          pitch_shift:        params.pitchShift,
+        }),
+      });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+
+      // Update YT preview with real title + duration
+      document.getElementById('ytTitle').textContent = data.title || 'YouTube Video';
+      document.getElementById('ytDur').textContent   = data.duration ? fmtDur(data.duration) : '';
+
+      // Video will be served from /video/<job_id>
+      dubbedVideo.src = `/video/${data.job_id}`;
+
+      listenToStream(data.job_id, params, 'videoStepsGrid','videoTranslationText','videoTranslationBox','videoErrorBox',
+        (jid, p) => { showDubbedVideoPlayer(jid, p); btnVideoProcess.disabled=false; btnVideoProcess.textContent='🎬   Dub Video'; },
+        ()      => { btnVideoProcess.disabled=false; btnVideoProcess.textContent='🎬   Dub Video'; }
+      );
+    } catch(e) {
+      showErr('videoErrorBox', e.message);
+      btnVideoProcess.disabled=false; btnVideoProcess.textContent='🎬   Dub Video';
+    }
+    return;
+  }
+
+  // ── Path B: file upload or direct URL → /upload ───────────────
+  let fileToUpload;
+  if (selectedVideoFile) {
+    fileToUpload = selectedVideoFile;
+    dubbedVideo.src = URL.createObjectURL(selectedVideoFile);
+  } else if (videoUrlSource) {
+    try {
+      btnVideoProcess.textContent = '⏳  Fetching video…';
+      const resp = await fetch(videoUrlSource);
+      if (!resp.ok) throw new Error('Could not fetch video URL');
+      const blob = await resp.blob();
+      const ext  = videoUrlSource.split('?')[0].split('.').pop() || 'mp4';
+      fileToUpload = new File([blob], `video.${ext}`, { type: blob.type || 'video/mp4' });
+      dubbedVideo.src = videoUrlSource;
+    } catch(e) {
+      showErr('videoErrorBox', e.message);
+      btnVideoProcess.disabled=false; btnVideoProcess.textContent='🎬   Dub Video'; return;
+    }
+  }
+
+  try {
+    const jobId = await uploadAndStart(fileToUpload, params);
+    // after upload, serve the video from /video/<job_id>
+    dubbedVideo.src = `/video/${jobId}`;
+    listenToStream(jobId, params, 'videoStepsGrid','videoTranslationText','videoTranslationBox','videoErrorBox',
+      (jid, p) => { showDubbedVideoPlayer(jid, p); btnVideoProcess.disabled=false; btnVideoProcess.textContent='🎬   Dub Video'; },
+      ()      => { btnVideoProcess.disabled=false; btnVideoProcess.textContent='🎬   Dub Video'; }
+    );
+  } catch(e) {
+    showErr('videoErrorBox', e.message);
+    btnVideoProcess.disabled=false; btnVideoProcess.textContent='🎬   Dub Video';
+  }
+});
+
+document.getElementById('btnVideoReset').addEventListener('click', () => {
+  selectedVideoFile=null; videoUrlSource=null; isYouTubeMode=false;
+  videoFileInput.value='';
+  videoFileSelected.classList.remove('visible'); videoUploadZone.classList.remove('has-file');
+  document.getElementById('videoUrlInput').value='';
+  document.getElementById('videoUrlInput').style.borderColor='';
+  document.getElementById('ytPreview').classList.remove('visible');
+  btnVideoProcess.disabled=true; btnVideoProcess.textContent='🎬   Dub Video';
+  document.getElementById('videoPipeline').classList.remove('visible');
+  document.getElementById('videoTranslationBox').classList.remove('visible');
+  document.getElementById('dubbedVideoPlayer').classList.remove('visible');
+  document.getElementById('videoErrorBox').classList.remove('visible');
+  resetSteps('videoStepsGrid');
+  dubbedVideo.pause(); dubbedAudio.pause();
+  dubbedVideo.src=''; dubbedAudio.src='';
+});
+
+/* ── Dubbed video player logic ─────────────────────────────────── */
+let _dvpListenersAttached = false;   // guard: only attach once per page load
+
+function showDubbedVideoPlayer(jobId, params) {
+  const dubSrc = `/download/${jobId}?t=${Date.now()}`;
+  dubbedAudio.src = dubSrc;
+  document.getElementById('dubbedVideoPlayer').classList.add('visible');
+
+  dubbedVideo.muted = true;  // silence original; dubbed audio plays via <audio>
+
+  // Reset player UI to blank state before the new video loads
+  document.getElementById('dvpCurrent').textContent = '0:00';
+  document.getElementById('dvpTotal').textContent   = '0:00';
+  const seek = document.getElementById('dvpSeek');
+  seek.value = 0;
+  seek.max   = 100;   // placeholder until metadata loads
+  updateSeekTrack(0, 100);
+
+  if (!_dvpListenersAttached) {
+    _dvpListenersAttached = true;
+    attachDvpListeners();
+  }
+
+  document.getElementById('btnVideoDownload').onclick = () => {
+    const a = document.createElement('a');
+    a.href = `/download/${jobId}`;
+    a.download = 'neurovox_dubbed.wav';
+    a.click();
+  };
+}
+
+function attachDvpListeners() {
+  const vid  = dubbedVideo;
+  const aud  = dubbedAudio;
+  const seek = document.getElementById('dvpSeek');
+
+  // ── Duration: wait for metadata, retry on durationchange ──────
+  function onMeta() {
+    if (!isFinite(vid.duration) || vid.duration === 0) return;
+    seek.max = vid.duration;
+    document.getElementById('dvpTotal').textContent = formatTime(vid.duration);
+    updateSeekTrack(vid.currentTime, vid.duration);
+  }
+  vid.addEventListener('loadedmetadata', onMeta);
+  vid.addEventListener('durationchange',  onMeta);   // fires again once duration is known
+
+  // ── Seek bar + current time ────────────────────────────────────
+  vid.addEventListener('timeupdate', () => {
+    const t   = vid.currentTime;
+    const dur = isFinite(vid.duration) && vid.duration > 0 ? vid.duration : seek.max;
+    document.getElementById('dvpCurrent').textContent = formatTime(t);
+    seek.value = t;
+    seek.max   = dur;
+    updateSeekTrack(t, dur);
+    // drift correction — keep audio within 300ms of video
+    if (Math.abs(aud.currentTime - t) > 0.3) aud.currentTime = t;
+  });
+
+  // ── Playback state ─────────────────────────────────────────────
+  vid.addEventListener('play',  () => { aud.play();  document.getElementById('dvpPlayBtn').textContent = '⏸'; });
+  vid.addEventListener('pause', () => { aud.pause(); document.getElementById('dvpPlayBtn').textContent = '▶'; });
+  vid.addEventListener('seeked',() => { aud.currentTime = vid.currentTime; });
+  vid.addEventListener('ended', () => { aud.pause(); document.getElementById('dvpPlayBtn').textContent = '▶'; });
+
+  // ── Play button ────────────────────────────────────────────────
+  document.getElementById('dvpPlayBtn').addEventListener('click', dvpToggle);
+}
+
+// Fill the range track so the filled portion reflects current position
+function updateSeekTrack(current, total) {
+  const seek = document.getElementById('dvpSeek');
+  const pct  = total > 0 ? (current / total) * 100 : 0;
+  seek.style.background =
+    `linear-gradient(to right, var(--accent) ${pct}%, var(--border) ${pct}%)`;
+}
+
+function dvpToggle() {
+  dubbedVideo.paused ? dubbedVideo.play() : dubbedVideo.pause();
+}
+function dvpSeek(val) {
+  const t = parseFloat(val);
+  dubbedVideo.currentTime = t;
+  dubbedAudio.currentTime = t;
+  updateSeekTrack(t, dubbedVideo.duration || parseFloat(document.getElementById('dvpSeek').max));
+}
+function dvpSetVolume(val) {
+  dubbedAudio.volume = parseFloat(val);
+}
+function dvpFullscreen() {
+  if (dubbedVideo.requestFullscreen) dubbedVideo.requestFullscreen();
+  else if (dubbedVideo.webkitRequestFullscreen) dubbedVideo.webkitRequestFullscreen();
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   SHARED PIPELINE HELPERS
+══════════════════════════════════════════════════════════════════ */
+function getParams(tempId, pitchId, repId) {
+  return {
+    temperature:       parseFloat(document.getElementById(tempId).value),
+    pitchShift:        parseFloat(document.getElementById(pitchId).value),
+    repPenalty:        parseFloat(document.getElementById(repId).value),
+  };
+}
+
+async function uploadAndStart(file, params) {
+  const fd = new FormData();
+  fd.append('file', file);
+  fd.append('pad_mode', 'equal_ends');
+  fd.append('temperature',        params.temperature.toString());
+  fd.append('repetition_penalty', params.repPenalty.toString());
+  fd.append('pitch_shift',        params.pitchShift.toString());
+  const res  = await fetch('/upload', { method:'POST', body:fd });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data.job_id;
+}
+
+function startPipelineUI(gridId, pipelineId, errBoxId, transBoxId, transTextId, outCardId) {
+  document.getElementById(errBoxId).classList.remove('visible');
+  if (outCardId) document.getElementById(outCardId).classList.remove('visible');
+  document.getElementById(transBoxId).classList.remove('visible');
+  document.getElementById(pipelineId).classList.add('visible');
+  resetSteps(gridId);
+}
+
+function listenToStream(jobId, params, gridId, transTextId, transBoxId, errBoxId, onDone, onError) {
+  const es = new EventSource(`/stream/${jobId}`);
+  es.onmessage = e => {
+    const data = JSON.parse(e.data);
+    if (data.done) { es.close(); return; }
+    if (data.status === 'error') {
+      es.close(); showErr(errBoxId, data.message); onError(); return;
+    }
+    if (data.step > 0) setStep(gridId, data.step, data.status, data.message);
+    if (data.text) {
+      document.getElementById(transTextId).textContent = data.text;
+      document.getElementById(transBoxId).classList.add('visible');
+    }
+    if (data.step === 5 && data.status === 'done') onDone(jobId, params);
+  };
+  es.onerror = () => es.close();
+}
+
+function showOutputAudio(jobId, params, playerId, metaId, cardId, dlBtnId) {
+  const src = `/download/${jobId}?t=${Date.now()}`;
+  document.getElementById(playerId).src = src;
+  const pitch = params.pitchShift !== 0
+    ? ` · pitch ${params.pitchShift > 0 ? '+':''}${params.pitchShift}st` : '';
+  document.getElementById(metaId).textContent =
+    `English · Voice preserved · temp ${params.temperature.toFixed(2)}${pitch}`;
+  document.getElementById(cardId).classList.add('visible');
+  document.getElementById(dlBtnId).onclick = () => {
+    const a = document.createElement('a'); a.href = `/download/${jobId}`;
+    a.download = 'neurovox_output.wav'; a.click();
+  };
+}
+
+function showErr(id, msg) {
+  const box = document.getElementById(id);
+  box.textContent = '⚠️  '+msg;
+  box.classList.add('visible');
+}
+</script>
+</body>
+</html>

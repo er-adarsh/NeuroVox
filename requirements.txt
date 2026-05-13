@@ -1,0 +1,93 @@
+# NeuroVox v2 — Python Dependencies
+# Tested on: Python 3.11.9, macOS (Apple Silicon + Intel), Linux
+#
+# ── INSTALL ORDER MATTERS ─────────────────────────────────────────────────
+# Use the setup script for a clean install:
+#   bash scripts/install.sh
+#
+# Or install manually in this order:
+#   1. pip install numpy==1.26.4
+#   2. pip install scipy>=1.11.4
+#   3. pip install torch torchaudio  (see PyTorch note below)
+#   4. pip install TTS==0.22.0 --no-deps
+#   5. pip install -r requirements.txt
+# ─────────────────────────────────────────────────────────────────────────
+
+# ── Core numerics (pin numpy to avoid TTS/gruut breakage) ─────────────────
+# numpy 2.x breaks gruut and TTS 0.22.0 on Python 3.10/3.11
+numpy==1.26.4
+scipy>=1.11.4
+
+# ── PyTorch ───────────────────────────────────────────────────────────────
+# macOS Apple Silicon: pip install torch torchaudio  (MPS support built-in)
+# macOS Intel:         pip install torch torchaudio
+# Linux CPU:           pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+# Linux CUDA:          see https://pytorch.org/get-started/locally/
+torch>=2.1.0
+torchaudio>=2.1.0
+
+# ── Audio I/O ─────────────────────────────────────────────────────────────
+soundfile>=0.12.0
+librosa>=0.10.0
+
+# ── Speech Translation — SeamlessM4T ──────────────────────────────────────
+# DO NOT upgrade transformers beyond 4.45.x — 4.46+ breaks SeamlessM4T
+# tokenizer loading (tiktoken/SentencePiece conflict).
+transformers==4.45.2
+tokenizers==0.20.3
+sentencepiece>=0.2.0
+tiktoken>=0.5.0
+huggingface-hub>=0.23.0,<1.0
+safetensors>=0.4.1
+accelerate>=0.26.0
+
+# ── YouTube downloading ────────────────────────────────────────────────────
+yt-dlp>=2024.1.0
+
+# ── Text-to-Speech — XTTS v2 (Coqui TTS) ─────────────────────────────────
+# Install with --no-deps to bypass the numpy==1.22.0 constraint in TTS metadata.
+# Then install the runtime deps below manually.
+#
+#   pip install TTS==0.22.0 --no-deps
+#
+# TTS runtime dependencies (installed without the numpy pin):
+trainer>=0.0.32
+coqpit>=0.0.16
+gruut==2.2.3
+encodec>=0.1.1
+inflect>=5.6.0
+pysbd>=0.3.4
+anyascii>=0.3.0
+pandas>=1.4
+matplotlib>=3.7.0
+einops>=0.6.0
+unidecode>=1.3.2
+num2words
+nltk
+umap-learn>=0.5.1
+numba>=0.57.0
+jieba
+jamo
+bangla
+bnunicodenormalizer
+bnnumerizer
+pypinyin
+spacy>=3
+scikit-learn>=1.3.0
+aiohttp>=3.8.1
+cython>=0.29.30
+g2pkk>=0.1.1
+hangul-romanize
+
+# ── Noise reduction (optional — improves voice cloning quality) ────────────
+noisereduce>=3.0.0
+
+# ── LLM Grammar Correction (optional) ────────────────────────────────────
+# Set ANTHROPIC_API_KEY env var to enable.
+anthropic>=0.18.0
+
+# ── Web server ────────────────────────────────────────────────────────────
+flask>=2.0.1
+# Production server (required for SSE streaming — sync workers block on queue.get):
+gunicorn>=21.0.0
+gevent>=23.0.0
