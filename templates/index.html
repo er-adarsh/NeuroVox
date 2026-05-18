@@ -503,10 +503,10 @@ audio { width:100%; accent-color: var(--accent); }
   <div class="tab-panel active" id="tab-upload">
 
     <div class="upload-zone" id="uploadZone">
-      <input type="file" id="fileInput" accept="audio/*,.ogg,.mp3,.wav,.m4a"/>
+      <input type="file" id="fileInput" accept="audio/*,video/*,.ogg,.mp3,.wav,.m4a,.mp4,.mpeg,.mpg,.aac,.flac,.wma,.aiff,.aif,.opus,.webm,.mkv,.mov,.avi,.m4v,.3gp,.amr,.wav"/>
       <span class="upload-icon">🎙️</span>
       <div class="upload-title">Drop your Hindi audio here</div>
-      <div class="upload-sub">or <span>click to browse</span> · MP3, OGG, WAV, M4A supported</div>
+      <div class="upload-sub">or <span>click to browse</span> · MP3, OGG, WAV, M4A, MPEG, AAC, FLAC, OPUS and more</div>
     </div>
 
     <div class="file-selected" id="fileSelected">
@@ -585,6 +585,31 @@ audio { width:100%; accent-color: var(--accent); }
   ══════════════════════════════════════════════════════════════════ -->
   <div class="tab-panel" id="tab-record">
 
+    <!-- Noise cancellation toggle — shown above the record button -->
+    <div style="display:flex;align-items:center;justify-content:space-between;
+                background:var(--surface);border:1px solid var(--border);
+                border-radius:14px;padding:14px 20px;margin-bottom:16px;">
+      <div>
+        <div style="font-weight:700;font-size:0.95rem;color:#fff;">🎙️ &nbsp;Noise Cancellation</div>
+        <div style="font-size:0.78rem;color:var(--muted);font-family:'DM Mono',monospace;margin-top:3px;">
+          Hardware suppression during recording + server-side noisereduce after
+        </div>
+      </div>
+      <label style="position:relative;display:inline-block;width:48px;height:26px;flex-shrink:0;">
+        <input type="checkbox" id="noiseCancelToggle" checked
+               style="opacity:0;width:0;height:0;position:absolute"/>
+        <span id="noiseCancelTrack" style="
+          position:absolute;inset:0;border-radius:13px;cursor:pointer;
+          background:var(--accent);transition:background 0.25s;
+        "></span>
+        <span id="noiseCancelThumb" style="
+          position:absolute;top:3px;left:3px;width:20px;height:20px;
+          border-radius:50%;background:#fff;transition:transform 0.25s;
+          transform:translateX(22px);
+        "></span>
+      </label>
+    </div>
+
     <div class="record-zone" id="recordZone">
       <div class="record-btn-wrap">
         <button class="record-btn" id="recordBtn" title="Start Recording">
@@ -606,6 +631,10 @@ audio { width:100%; accent-color: var(--accent); }
       <div class="record-preview" id="recordPreview">
         <div class="record-preview-label">🎵 Preview Recording</div>
         <audio id="recordedAudioPreview" controls></audio>
+        <div id="denoiseStatus" style="display:none;font-size:0.78rem;
+             color:var(--accent);font-family:'DM Mono',monospace;margin-top:8px;">
+          ⏳ Applying noise cancellation…
+        </div>
         <div class="record-actions">
           <button class="btn-secondary" id="btnDiscardRecord">🗑 Discard</button>
         </div>
@@ -794,8 +823,9 @@ audio { width:100%; accent-color: var(--accent); }
         <audio id="dubbedAudio" preload="auto" style="display:none"></audio>
       </div>
 
-      <div style="margin-top:10px;display:flex;gap:10px;">
+      <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;">
         <button class="btn-download" id="btnVideoDownload" style="flex:1">⬇️ &nbsp; Save Dubbed Audio</button>
+        <button class="btn-download" id="btnDubbedVideoDownload" style="flex:1;background:linear-gradient(135deg,var(--accent2) 0%,#4f1d96 100%)">🎬 &nbsp; Download Dubbed Video</button>
         <button class="btn-reset" id="btnVideoReset" style="flex:1;margin-top:0">Dub another video</button>
       </div>
     </div>
@@ -949,22 +979,31 @@ document.getElementById('btnReset').addEventListener('click', () => {
 /* ══════════════════════════════════════════════════════════════════
    TAB 2 · RECORD
 ══════════════════════════════════════════════════════════════════ */
-let mediaRecorder = null;
-let recordChunks  = [];
-let recordedBlob  = null;
-let recordInterval= null;
-let recordSecs    = 0;
-let analyser      = null, animFrame = null, audioCtxRec = null;
+let mediaRecorder  = null;
+let recordChunks   = [];
+let recordedBlob   = null;   // raw blob from MediaRecorder
+let denoisedBlob   = null;   // server-denoised blob (used for pipeline upload)
+let recordInterval = null;
+let recordSecs     = 0;
+let analyser       = null, animFrame = null, audioCtxRec = null;
 
-const recordBtn   = document.getElementById('recordBtn');
-const recordTimer = document.getElementById('recordTimer');
-const recordStatus= document.getElementById('recordStatus');
-const recordZone  = document.getElementById('recordZone');
-const recordPreview = document.getElementById('recordPreview');
-const recordAudioPrev = document.getElementById('recordedAudioPreview');
-const canvas      = document.getElementById('visualizer');
-const canvasCtx   = canvas.getContext('2d');
+const recordBtn        = document.getElementById('recordBtn');
+const recordTimer      = document.getElementById('recordTimer');
+const recordStatus     = document.getElementById('recordStatus');
+const recordZone       = document.getElementById('recordZone');
+const recordPreview    = document.getElementById('recordPreview');
+const recordAudioPrev  = document.getElementById('recordedAudioPreview');
+const canvas           = document.getElementById('visualizer');
+const canvasCtx        = canvas.getContext('2d');
 const btnRecordProcess = document.getElementById('btnRecordProcess');
+const noiseCancelToggle= document.getElementById('noiseCancelToggle');
+
+// ── Toggle switch visual sync ────────────────────────────────────
+noiseCancelToggle.addEventListener('change', () => {
+  const on = noiseCancelToggle.checked;
+  document.getElementById('noiseCancelTrack').style.background = on ? 'var(--accent)' : 'var(--border)';
+  document.getElementById('noiseCancelThumb').style.transform  = on ? 'translateX(22px)' : 'translateX(0)';
+});
 
 recordBtn.addEventListener('click', async () => {
   if (mediaRecorder && mediaRecorder.state === 'recording') {
@@ -976,7 +1015,18 @@ recordBtn.addEventListener('click', async () => {
 
 async function startRecording() {
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    // Request hardware-level noise suppression + echo cancellation when toggle is on
+    const nc = noiseCancelToggle.checked;
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation:   nc,
+        noiseSuppression:   nc,
+        autoGainControl:    nc,
+        channelCount:       1,
+        sampleRate:         { ideal: 16000 },
+      }
+    });
+
     audioCtxRec = new (window.AudioContext || window.webkitAudioContext)();
     const source = audioCtxRec.createMediaStreamSource(stream);
     analyser = audioCtxRec.createAnalyser();
@@ -984,18 +1034,30 @@ async function startRecording() {
     source.connect(analyser);
     drawVisualizer();
 
-    recordChunks = []; recordedBlob = null; recordSecs = 0;
-    mediaRecorder = new MediaRecorder(stream);
+    recordChunks = []; recordedBlob = null; denoisedBlob = null; recordSecs = 0;
+
+    // Prefer audio/webm;codecs=opus, fall back to whatever the browser supports
+    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+      ? 'audio/webm;codecs=opus'
+      : MediaRecorder.isTypeSupported('audio/ogg;codecs=opus')
+        ? 'audio/ogg;codecs=opus'
+        : '';
+
+    mediaRecorder = mimeType
+      ? new MediaRecorder(stream, { mimeType })
+      : new MediaRecorder(stream);
+
     mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordChunks.push(e.data); };
     mediaRecorder.onstop = finaliseRecording;
-    mediaRecorder.start();
+    mediaRecorder.start(250);   // collect chunks every 250ms for smoother stop
 
     recordBtn.classList.add('recording');
     document.getElementById('recordBtnIcon').textContent = '⏹️';
     recordTimer.classList.add('visible');
     canvas.classList.add('visible');
     recordZone.classList.add('recording');
-    recordStatus.innerHTML = '<span class="dot"></span> Recording…';
+    recordStatus.innerHTML = '<span class="dot"></span> Recording'
+      + (nc ? ' · noise cancellation on' : '') + '…';
     recordPreview.classList.remove('visible');
     btnRecordProcess.disabled = true;
 
@@ -1006,12 +1068,15 @@ async function startRecording() {
       recordTimer.textContent = `${m}:${s}`;
     }, 1000);
   } catch(e) {
-    alert('Microphone access denied or not available.');
+    alert('Microphone access denied or not available: ' + e.message);
   }
 }
 
 function stopRecording() {
-  if (mediaRecorder) { mediaRecorder.stop(); mediaRecorder.stream.getTracks().forEach(t=>t.stop()); }
+  if (mediaRecorder) {
+    mediaRecorder.stop();
+    mediaRecorder.stream.getTracks().forEach(t => t.stop());
+  }
   clearInterval(recordInterval);
   cancelAnimationFrame(animFrame);
   recordBtn.classList.remove('recording');
@@ -1019,21 +1084,62 @@ function stopRecording() {
   recordTimer.classList.remove('visible');
   canvas.classList.remove('visible');
   recordZone.classList.remove('recording');
-  recordStatus.textContent = 'Recording saved — ready to process';
+  recordStatus.textContent = 'Processing recording…';
   if (audioCtxRec) { audioCtxRec.close(); audioCtxRec = null; }
 }
 
-function finaliseRecording() {
-  recordedBlob = new Blob(recordChunks, { type: 'audio/webm' });
-  const url = URL.createObjectURL(recordedBlob);
-  recordAudioPrev.src = url;
+async function finaliseRecording() {
+  // Determine the actual MIME type the browser used
+  const mime = (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm';
+  const ext  = mime.includes('ogg') ? '.ogg' : '.webm';
+
+  recordedBlob = new Blob(recordChunks, { type: mime });
+
+  // Show raw preview immediately so the user isn't waiting
+  const rawUrl = URL.createObjectURL(recordedBlob);
+  recordAudioPrev.src = rawUrl;
+  recordAudioPrev.load();
   recordPreview.classList.add('visible');
   recordZone.classList.add('has-recording');
+
+  // ── Server-side noise cancellation ──────────────────────────────
+  if (noiseCancelToggle.checked) {
+    const denoiseStatus = document.getElementById('denoiseStatus');
+    denoiseStatus.style.display = 'block';
+    denoiseStatus.textContent   = '⏳ Applying noise cancellation…';
+    btnRecordProcess.disabled   = true;
+
+    try {
+      const fd = new FormData();
+      fd.append('file', new File([recordedBlob], `recording${ext}`, { type: mime }));
+      const res = await fetch('/denoise', { method: 'POST', body: fd });
+
+      if (res.ok) {
+        const cleanBlob = await res.blob();
+        denoisedBlob = cleanBlob;
+        // Update preview to denoised version
+        URL.revokeObjectURL(rawUrl);
+        recordAudioPrev.src = URL.createObjectURL(cleanBlob);
+        recordAudioPrev.load();
+        denoiseStatus.textContent = '✅ Noise cancellation applied';
+        denoiseStatus.style.color = 'var(--green)';
+      } else {
+        denoiseStatus.textContent = '⚠️ Noise cancellation failed — using raw recording';
+        denoiseStatus.style.color = 'var(--red)';
+        denoisedBlob = null;
+      }
+    } catch(e) {
+      document.getElementById('denoiseStatus').textContent = '⚠️ Noise cancellation unavailable';
+      denoisedBlob = null;
+    }
+  }
+
+  recordStatus.textContent = 'Recording ready — review and process';
   btnRecordProcess.disabled = false;
 }
 
 function drawVisualizer() {
-  const bufLen = analyser.frequencyBinCount;
+  const bufLen  = analyser.frequencyBinCount;
   const dataArr = new Uint8Array(bufLen);
   function draw() {
     animFrame = requestAnimationFrame(draw);
@@ -1041,9 +1147,9 @@ function drawVisualizer() {
     canvasCtx.clearRect(0, 0, canvas.width, canvas.height);
     const barW = (canvas.width / bufLen) * 2.5;
     let x = 0;
-    for (let i=0; i<bufLen; i++) {
+    for (let i = 0; i < bufLen; i++) {
       const barH = (dataArr[i] / 255) * canvas.height;
-      const hue = 190 + i * 0.5;
+      const hue  = 190 + i * 0.5;
       canvasCtx.fillStyle = `hsla(${hue},100%,60%,0.8)`;
       canvasCtx.fillRect(x, canvas.height - barH, barW, barH);
       x += barW + 1;
@@ -1053,47 +1159,74 @@ function drawVisualizer() {
 }
 
 document.getElementById('btnDiscardRecord').addEventListener('click', () => {
-  recordedBlob = null; recordAudioPrev.src = '';
+  recordedBlob = null; denoisedBlob = null;
+  recordAudioPrev.src = '';
   recordPreview.classList.remove('visible');
   recordZone.classList.remove('has-recording');
   btnRecordProcess.disabled = true;
-  recordStatus.textContent = 'Tap to start recording';
-  recordTimer.textContent = '00:00';
+  recordStatus.textContent  = 'Tap to start recording';
+  recordTimer.textContent   = '00:00';
+  const ds = document.getElementById('denoiseStatus');
+  ds.style.display = 'none'; ds.style.color = 'var(--accent)';
 });
 
 btnRecordProcess.addEventListener('click', async () => {
-  if (!recordedBlob) return;
-  startPipelineUI('recordStepsGrid','recordPipeline','recordErrorBox','recordTranslationBox','recordTranslationText','recordOutputCard');
-  btnRecordProcess.disabled = true; btnRecordProcess.textContent = '⏳  Processing...';
+  // Use denoised blob if available, otherwise fall back to raw recording
+  const blobToUpload = denoisedBlob || recordedBlob;
+  if (!blobToUpload) return;
+
+  startPipelineUI('recordStepsGrid','recordPipeline','recordErrorBox',
+                  'recordTranslationBox','recordTranslationText','recordOutputCard');
+  btnRecordProcess.disabled = true;
+  btnRecordProcess.textContent = '⏳  Processing...';
+
   const params = getParams('r_temperature','r_pitchShift','r_repPenalty');
-  const file = new File([recordedBlob], 'recording.webm', { type: 'audio/webm' });
+
+  // Use .wav extension when uploading the denoised blob (it's a WAV from /denoise)
+  // Use .webm for the raw blob
+  const isDenoised = !!denoisedBlob;
+  const fileName   = isDenoised ? 'recording.wav' : 'recording.webm';
+  const mimeType   = isDenoised ? 'audio/wav'     : (blobToUpload.type || 'audio/webm');
+  const file = new File([blobToUpload], fileName, { type: mimeType });
+
   try {
     const jobId = await uploadAndStart(file, params);
-    listenToStream(jobId, params, 'recordStepsGrid', 'recordTranslationText','recordTranslationBox','recordErrorBox',
+    listenToStream(jobId, params, 'recordStepsGrid',
+      'recordTranslationText','recordTranslationBox','recordErrorBox',
       (jid, p) => {
-        showOutputAudio(jid, p, 'recordAudioPlayer','recordOutputMeta','recordOutputCard','btnRecordDownload');
-        btnRecordProcess.disabled = false; btnRecordProcess.textContent = '🚀   Process Recording';
+        showOutputAudio(jid, p, 'recordAudioPlayer','recordOutputMeta',
+                        'recordOutputCard','btnRecordDownload');
+        btnRecordProcess.disabled = false;
+        btnRecordProcess.textContent = '🚀   Process Recording';
       },
-      () => { btnRecordProcess.disabled = false; btnRecordProcess.textContent = '🚀   Process Recording'; }
+      () => {
+        btnRecordProcess.disabled = false;
+        btnRecordProcess.textContent = '🚀   Process Recording';
+      }
     );
   } catch(e) {
     showErr('recordErrorBox', e.message);
-    btnRecordProcess.disabled = false; btnRecordProcess.textContent = '🚀   Process Recording';
+    btnRecordProcess.disabled = false;
+    btnRecordProcess.textContent = '🚀   Process Recording';
   }
 });
 
 document.getElementById('btnRecordReset').addEventListener('click', () => {
-  recordedBlob = null; recordAudioPrev.src = '';
+  recordedBlob = null; denoisedBlob = null;
+  recordAudioPrev.src = '';
   recordPreview.classList.remove('visible');
   recordZone.classList.remove('has-recording');
-  btnRecordProcess.disabled = true; btnRecordProcess.textContent = '🚀   Process Recording';
+  btnRecordProcess.disabled = true;
+  btnRecordProcess.textContent = '🚀   Process Recording';
   document.getElementById('recordPipeline').classList.remove('visible');
   document.getElementById('recordTranslationBox').classList.remove('visible');
   document.getElementById('recordOutputCard').classList.remove('visible');
   document.getElementById('recordErrorBox').classList.remove('visible');
+  const ds = document.getElementById('denoiseStatus');
+  ds.style.display = 'none'; ds.style.color = 'var(--accent)';
   resetSteps('recordStepsGrid');
   recordStatus.textContent = 'Tap to start recording';
-  recordTimer.textContent = '00:00';
+  recordTimer.textContent  = '00:00';
 });
 
 /* ══════════════════════════════════════════════════════════════════
@@ -1282,6 +1415,10 @@ document.getElementById('btnVideoReset').addEventListener('click', () => {
   resetSteps('videoStepsGrid');
   dubbedVideo.pause(); dubbedAudio.pause();
   dubbedVideo.src=''; dubbedAudio.src='';
+  // Clear download handlers so stale job IDs can't be triggered after reset
+  const btnDlV = document.getElementById('btnDubbedVideoDownload');
+  if (btnDlV) btnDlV.onclick = null;
+  document.getElementById('btnVideoDownload').onclick = null;
 });
 
 /* ── Dubbed video player logic ─────────────────────────────────── */
@@ -1289,7 +1426,10 @@ let _dvpListenersAttached = false;   // guard: only attach once per page load
 
 function showDubbedVideoPlayer(jobId, params) {
   const dubSrc = `/download/${jobId}?t=${Date.now()}`;
+  // Always reassign src and call load() so the browser discards any cached
+  // response from a previous job and fetches the new dubbed audio fresh.
   dubbedAudio.src = dubSrc;
+  dubbedAudio.load();
   document.getElementById('dubbedVideoPlayer').classList.add('visible');
 
   dubbedVideo.muted = true;  // silence original; dubbed audio plays via <audio>
@@ -1307,12 +1447,24 @@ function showDubbedVideoPlayer(jobId, params) {
     attachDvpListeners();
   }
 
+  // ── Download dubbed audio ──────────────────────────────────────
   document.getElementById('btnVideoDownload').onclick = () => {
     const a = document.createElement('a');
     a.href = `/download/${jobId}`;
     a.download = 'neurovox_dubbed.wav';
     a.click();
   };
+
+  // ── Download dubbed video (muxed MP4) ─────────────────────────
+  const btnDlVideo = document.getElementById('btnDubbedVideoDownload');
+  if (btnDlVideo) {
+    btnDlVideo.onclick = () => {
+      const a = document.createElement('a');
+      a.href = `/download_video/${jobId}`;
+      a.download = 'neurovox_dubbed.mp4';
+      a.click();
+    };
+  }
 }
 
 function attachDvpListeners() {
@@ -1429,7 +1581,11 @@ function listenToStream(jobId, params, gridId, transTextId, transBoxId, errBoxId
 
 function showOutputAudio(jobId, params, playerId, metaId, cardId, dlBtnId) {
   const src = `/download/${jobId}?t=${Date.now()}`;
-  document.getElementById(playerId).src = src;
+  const audio = document.getElementById(playerId);
+  // Always set src then call load() — without load() the browser may serve
+  // a stale cached response and the controls stay broken / silent.
+  audio.src = src;
+  audio.load();
   const pitch = params.pitchShift !== 0
     ? ` · pitch ${params.pitchShift > 0 ? '+':''}${params.pitchShift}st` : '';
   document.getElementById(metaId).textContent =

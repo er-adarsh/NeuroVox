@@ -1,106 +1,86 @@
-# NeuroVox — Docker Setup Guide
+# NeuroVoxGo
 
-## What you need
-- Docker Desktop (Windows/Mac/Linux) — https://www.docker.com/products/docker-desktop
-- 8GB+ RAM recommended
-- 10GB+ free disk space (models download on first run)
+NeuroVoxGo is a small toolkit for ingesting, processing, and serving audio data (speech and other audio formats). It bundles utilities for preprocessing audio, running model-based or scripted analysis, and exposing results via a lightweight web UI or containerized service.
 
----
+## Purpose & Use Case
 
-## Quick Start
+NeuroVoxGo is designed for developers and researchers who need a lightweight pipeline to:
+- Convert uploaded audio into processed outputs (transcripts, features, cleaned audio)
+- Run custom signal-processing or ML-based analysis (`neurovox_v2.py` contains the core processing hooks)
+- Quickly prototype web-facing demos and automations for audio applications
 
-### 1. Folder structure
-Make sure your folder looks like this:
-```
-neurovox/
-├── Dockerfile
-├── docker-compose.yml
-├── app.py
-├── neurovox_v2.py
-├── requirements.txt
-└── templates/
-    └── index.html
-```
+Typical use cases:
+- Transcription and post-processing for small datasets or demos
+- Audio feature extraction for downstream ML workflows
+- Rapid prototyping of audio processing pipelines before scaling to production
 
-### 2. (Optional) Set your Anthropic API key
-Create a `.env` file next to docker-compose.yml:
-```
-ANTHROPIC_API_KEY=sk-ant-xxxxxxxxxxxxxxxx
-```
-Without this, the LLM grammar correction step is skipped automatically.
+## Key Features
 
-### 3. Build and run
+- Web UI: simple upload and results view via `app.py` and `templates/index.html`
+- Processing: modular scripts in `neurovox_v2.py` for chaining preprocess → analyze → export
+- Container-ready: `Dockerfile` and `docker-compose.yml` for reproducible runs
+- Documentation bundle: the `all info files/` folder contains runbooks, known issues, and execution flow
+
+## Project Structure
+
+- `app.py` — web application and endpoints
+- `neurovox_v2.py` — processing pipeline and helper functions
+- `requirements.txt` — Python dependencies
+- `Dockerfile`, `docker-compose.yml` — container orchestration
+- `templates/` — HTML templates (includes `index.html`)
+- `inputs/`, `outputs/` — example inputs and generated outputs
+- `all info files/` — detailed documentation and operation notes
+
+## Typical Workflow
+
+1. Prepare environment (virtualenv or Docker).
+2. Upload or place audio files into `inputs/` (or use the web UI).
+3. Trigger processing via the web UI or run `python neurovox_v2.py`.
+4. View results in `outputs/` or through the web interface.
+
+## Quick install (local)
+
 ```bash
-# Build the image (first time takes 10-15 minutes — downloads models)
-docker compose up --build
-
-# Or run in background
-docker compose up --build -d
+python -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
 ```
 
-### 4. Open the app
-Open your browser and go to:
-```
-http://localhost:5000
-```
+## Run (local)
 
----
-
-## Usage
-1. Drag and drop (or click to select) any Hindi audio/video file
-2. Toggle options:
-   - **LLM Grammar Fix** — auto-corrects translation (needs API key)
-   - **Silence Padding Mode** — how to fill duration gaps
-3. Click **Process Audio**
-4. Watch the pipeline steps animate in real time
-5. See the extracted English translation text
-6. Click **Save Audio File** to download the dubbed output
-
----
-
-## Stopping
 ```bash
-docker compose down
+# start the web app
+python app.py
+
+# or run the main processing script directly
+python neurovox_v2.py
 ```
 
-## Rebuilding after code changes
+## Run with Docker
+
 ```bash
 docker compose up --build
 ```
 
-## Viewing logs
-```bash
-docker compose logs -f
-```
+## Data Flow (high level)
 
----
+1. Input: raw audio files (various formats) uploaded or dropped into `inputs/`.
+2. Preprocessing: normalization, resampling, optional noise reduction.
+3. Analysis: model-based inference or scripted feature extraction (hooks in `neurovox_v2.py`).
+4. Output: transcripts, feature files, or processed audio written to `outputs/` and displayed in the web UI.
 
-## Notes
-- **First run is slow** — SeamlessM4T (~3GB) and YourTTS (~200MB) download automatically
-- **Subsequent runs are fast** — models are cached in Docker layer
-- **CPU only** — GPU support requires NVIDIA Docker runtime (see below)
-- Output files are saved in `./outputs/` folder on your machine
+## Security & Privacy
 
-## GPU Support (optional, NVIDIA only)
-Install NVIDIA Container Toolkit, then add to docker-compose.yml:
-```yaml
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
-```
-And change torch install in Dockerfile to CUDA variant.
+- Avoid running with sensitive audio on public hosts without TLS and access controls.
+- Consider sanitizing or redacting PII from transcripts in your processing pipeline.
 
----
+## Extending the Project
 
-## Troubleshooting
+- Add new processing modules by creating functions in `neurovox_v2.py` and calling them from `app.py` routes.
+- Add CLI options to the processing script for batch runs and scheduling.
 
-| Problem | Fix |
-|---|---|
-| Port 5000 already in use | Change `"5000:5000"` to `"5001:5000"` in docker-compose.yml |
-| Out of memory | Increase Docker Desktop memory limit in Settings → Resources |
-| Model download fails | Check internet connection, retry `docker compose up` |
-| Processing stuck | Check logs: `docker compose logs -f` |
+## Where to find more docs
+- See the detailed run and analysis notes in the `all info files/` directory: [all info files/HOW_TO_RUN.md](all%20info%20files/HOW_TO_RUN.md) and [all info files/EXECUTION_FLOW.md](all%20info%20files/EXECUTION_FLOW.md).
+
+## Contact
+If you'd like, I can add example transcripts, a demo walkthrough, or include a small example dataset and sample outputs—tell me which you'd prefer at er.adarshthakur@gmail.com

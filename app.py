@@ -133,6 +133,12 @@ def upload():
 
     job_id = str(uuid.uuid4())[:8]
     ext    = Path(f.filename).suffix.lower()
+
+    # Normalise .mpeg / .mpg — they are audio containers, not video
+    # FFmpeg handles all of these identically via -i
+    if ext in {".mpeg", ".mpg"}:
+        ext = ".mp3"   # rename so the saved file has a sane extension
+
     save_path = str(UPLOAD_FOLDER / f"{job_id}{ext}")
     f.save(save_path)
 
@@ -141,8 +147,11 @@ def upload():
     repetition_penalty = max(1.0,  min(10.0, float(request.form.get("repetition_penalty", "5.0"))))
     pitch_shift        = max(-6.0, min(6.0,  float(request.form.get("pitch_shift",        "0.0"))))
 
-    # For video uploads we keep the original video so the player can use it
-    is_video = ext in {".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v"}
+    # Video formats: keep the original file so the in-page player can use it.
+    # .webm from MediaRecorder is audio-only — exclude it from video treatment
+    # so the dubbed-video mux route doesn't try to extract a video stream from it.
+    VIDEO_EXTS = {".mp4", ".mkv", ".mov", ".avi", ".m4v", ".3gp"}
+    is_video = ext in VIDEO_EXTS
 
     jobs[job_id] = {
         "status":      "queued",
@@ -280,6 +289,64 @@ def download(job_id):
     )
 
 
+@app.route("/download_video/<job_id>")
+def download_video(job_id):
+    """
+    Mux the original video with the dubbed audio WAV and serve as MP4.
+    FFmpeg replaces the original audio track with the dubbed one.
+    The muxed file is cached next to the audio output so repeat downloads
+    are instant.
+    """
+    job = jobs.get(job_id)
+    if not job:
+        return jsonify({"error": "Job not found"}), 404
+    if job.get("status") != "done":
+        return jsonify({"error": "Job not complete yet"}), 404
+    if not job.get("video_path"):
+        return jsonify({"error": "No video for this job — audio-only input"}), 404
+    if not job.get("output_path"):
+        return jsonify({"error": "Dubbed audio not ready"}), 404
+
+    video_path  = job["video_path"]
+    audio_path  = job["output_path"]
+    muxed_path  = str(OUTPUT_FOLDER / f"{job_id}_dubbed.mp4")
+
+    # Build the muxed file if it doesn't exist yet
+    if not os.path.exists(muxed_path):
+        import subprocess
+        result = subprocess.run(
+            [
+                "ffmpeg", "-y",
+                "-i", video_path,          # original video (video + original audio)
+                "-i", audio_path,          # dubbed audio WAV
+                "-map", "0:v:0",           # take video stream from input 0
+                "-map", "1:a:0",           # take audio stream from input 1 (dubbed)
+                "-c:v", "copy",            # copy video — no re-encode, fast
+                "-c:a", "aac",             # encode dubbed WAV to AAC for MP4
+                "-b:a", "192k",
+                "-shortest",               # trim to shorter of the two streams
+                muxed_path,
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+        )
+        if result.returncode != 0:
+            err = result.stderr.decode("utf-8", errors="replace")[-500:]
+            return jsonify({"error": f"FFmpeg mux failed: {err}"}), 500
+
+    title = job.get("yt_title") or "neurovox_dubbed"
+    # Sanitise filename
+    safe_title = "".join(c if c.isalnum() or c in " -_" else "_" for c in title)[:60]
+    download_name = f"{safe_title}_dubbed.mp4"
+
+    return send_file(
+        muxed_path,
+        as_attachment=True,
+        download_name=download_name,
+        mimetype="video/mp4",
+    )
+
+
 @app.route("/video/<job_id>")
 def serve_video(job_id):
     """
@@ -340,6 +407,64 @@ def status(job_id):
     if not job:
         return jsonify({"error": "Not found"}), 404
     return jsonify(job)
+
+
+# ── Denoise endpoint (used by the Record tab) ──────────────────────────────
+@app.route("/denoise", methods=["POST"])
+def denoise():
+    """
+    Accepts a raw audio file (webm/ogg/wav from MediaRecorder),
+    applies noisereduce, and returns a clean WAV.
+    Used by the Record tab before the main pipeline runs.
+    """
+    if "file" not in request.files:
+        return jsonify({"error": "No file"}), 400
+
+    f = request.files["file"]
+    import tempfile, subprocess
+    import numpy as np
+    import soundfile as sf
+
+    # Save the incoming blob to a temp file
+    ext = ".webm"
+    tmp_in = tempfile.mktemp(suffix=ext)
+    f.save(tmp_in)
+
+    # Convert to WAV at 16kHz mono via FFmpeg (handles any MediaRecorder format)
+    tmp_wav = tempfile.mktemp(suffix=".wav")
+    r = subprocess.run(
+        ["ffmpeg", "-y", "-i", tmp_in, "-vn", "-ac", "1", "-ar", "16000", tmp_wav],
+        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+    )
+    nv._cleanup([tmp_in])
+    if r.returncode != 0:
+        return jsonify({"error": "Audio conversion failed"}), 500
+
+    # Apply noisereduce if available, otherwise return the plain WAV
+    audio, sr = sf.read(tmp_wav, dtype="float32")
+    nv._cleanup([tmp_wav])
+
+    if nv.NOISEREDUCE_AVAILABLE:
+        try:
+            import noisereduce as nr_mod
+            audio = nr_mod.reduce_noise(
+                y=audio, sr=sr,
+                stationary=False,
+                prop_decrease=0.80,
+            )
+        except Exception as e:
+            pass  # fall through with original audio if noisereduce fails
+
+    # Write denoised WAV to a temp file and stream it back
+    tmp_out = tempfile.mktemp(suffix="_denoised.wav")
+    sf.write(tmp_out, audio, sr)
+
+    return send_file(
+        tmp_out,
+        mimetype="audio/wav",
+        as_attachment=False,
+        download_name="denoised.wav",
+    )
 
 
 # ═══════════════════════════════════════════════════════════════════════════

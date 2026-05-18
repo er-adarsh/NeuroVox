@@ -168,7 +168,9 @@ Examples:
     )
 
     parser.add_argument("-i", "--input",  type=str, required=True,
-                        help="Input audio/video file or YouTube URL")
+                        help="Input audio/video file (any FFmpeg-supported format: "
+                             "mp3, ogg, wav, m4a, aac, flac, opus, mpeg, mpg, wma, aiff, "
+                             "mp4, mkv, webm, mov, avi, …) or YouTube URL")
     parser.add_argument("-o", "--output", type=str, default=None,
                         help="Output audio file (default: <input>_translated.wav)")
     parser.add_argument("--text-only",   action="store_true",
